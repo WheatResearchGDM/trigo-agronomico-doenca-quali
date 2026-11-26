@@ -17,12 +17,11 @@
   <section class="scale-panel" aria-label="Escala das notas">
     <div><span class="field-kicker">LEITURA DAS NOTAS</span><p id="scale-description">Notas de 1 a 9 · quanto maior, melhor</p></div>
     <div class="scale-switch" role="group" aria-label="Alternar escala"><button id="commercial" data-scale="comercial">Comercial <span>9 = melhor</span></button><button id="research" data-scale="pesquisa">Pesquisa <span>1 = melhor</span></button></div>
-    <span class="scale-help">Acam., Deb., doenças, PHS e PH<br>As cores acompanham o desempenho.</span>
   </section>
   <main>
     <section class="workspace" aria-label="Matriz de performance">
       <div class="toolbar"><div class="button-group"><button id="add" class="primary">+ Incluir genótipo</button><button id="undo" disabled>Desfazer exclusão</button></div><div class="button-group"><button id="density" aria-pressed="true" title="Alternar largura das colunas">Modo compacto</button><button id="columns">Colunas</button><button id="template">Baixar template Excel</button><button id="import-excel">Importar Excel</button><button id="exports">Exportar</button><button id="restore" class="quiet">Restaurar backup</button></div></div>
-      <div class="filterbar"><label class="search-field"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Buscar genótipo…" aria-label="Buscar genótipo"></label><button id="clear-filters" class="quiet">Limpar todos os filtros</button><span id="count" class="count"></span></div>
+      <div class="filterbar"><label class="search-field"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-describedby="search-help" placeholder="Buscar genótipos…" title="Separe vários genótipos por vírgula" aria-label="Buscar genótipo"></label><span id="search-help" class="muted">Separe por vírgula</span><button id="clear-filters" class="quiet">Limpar todos os filtros</button><span id="count" class="count"></span></div>
       <div id="active-filters" class="active-filters" aria-label="Filtros ativos"></div>
       <div class="table-scroll" id="table-scroll" tabindex="0" aria-label="Matriz editável com rolagem"><table id="matrix"><caption class="sr-only">Comparativo de performance genética. Clique em uma célula para editar. Use os botões nos cabeçalhos para filtrar e ordenar.</caption><colgroup id="cols"></colgroup><thead id="head"></thead><tbody id="body"></tbody></table><div id="empty-state" hidden><strong>Nenhum genótipo nesta visão</strong><p>Revise os filtros ou inclua um novo material.</p><button id="empty-clear">Limpar filtros</button></div></div>
       <div class="matrix-footer"><span>Clique para editar · Tab avança · Enter confirma · Esc cancela</span></div>

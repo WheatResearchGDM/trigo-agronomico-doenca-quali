@@ -8,6 +8,17 @@ vm.runInContext(fs.readFileSync('vendor/xlsx-js-style-1.2.0.js','utf8'),writerCo
 const Writer=writerContext.XLSX;
 const legacy=JSON.parse(fs.readFileSync('reference/legacy-data.json','utf8'));
 const fresh=()=>C.freshState(legacy);
+test('busca múltiplos genótipos e reconhece as duas grafias de Pão/Melhor',()=>{
+ const state=fresh();
+ state.search=' bio2322337, , ORS_FERRARI, inexistente ';
+ assert.deepEqual(C.viewRows(state).map(r=>r.genotype),['BIO2322337','ORS_FERRARI']);
+ state.filters.genotype={query:'ferrari, veloz'};
+ assert.deepEqual(C.viewRows(state).map(r=>r.genotype),['ORS_FERRARI']);
+ for(const id of ['reologia','panificacao']){
+   assert(C.knownCategory(id,'Pão/Melhor'));
+   assert.equal(C.color(state,id,'Pão/Melhor'),C.color(state,id,'Pão/Melhorador'));
+ }
+});
 test('migra backups v2 e preserva notas, identificações e ordem das linhas',()=>{
  const state=fresh();
  state.version=2;

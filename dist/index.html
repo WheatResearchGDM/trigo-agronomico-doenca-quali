@@ -38,12 +38,11 @@
   <section class="scale-panel" aria-label="Escala das notas">
     <div><span class="field-kicker">LEITURA DAS NOTAS</span><p id="scale-description">Notas de 1 a 9 · quanto maior, melhor</p></div>
     <div class="scale-switch" role="group" aria-label="Alternar escala"><button id="commercial" data-scale="comercial">Comercial <span>9 = melhor</span></button><button id="research" data-scale="pesquisa">Pesquisa <span>1 = melhor</span></button></div>
-    <span class="scale-help">Acam., Deb., doenças, PHS e PH<br>As cores acompanham o desempenho.</span>
   </section>
   <main>
     <section class="workspace" aria-label="Matriz de performance">
       <div class="toolbar"><div class="button-group"><button id="add" class="primary">+ Incluir genótipo</button><button id="undo" disabled>Desfazer exclusão</button></div><div class="button-group"><button id="density" aria-pressed="true" title="Alternar largura das colunas">Modo compacto</button><button id="columns">Colunas</button><button id="template">Baixar template Excel</button><button id="import-excel">Importar Excel</button><button id="exports">Exportar</button><button id="restore" class="quiet">Restaurar backup</button></div></div>
-      <div class="filterbar"><label class="search-field"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Buscar genótipo…" aria-label="Buscar genótipo"></label><button id="clear-filters" class="quiet">Limpar todos os filtros</button><span id="count" class="count"></span></div>
+      <div class="filterbar"><label class="search-field"><span aria-hidden="true">⌕</span><input id="search" type="search" aria-describedby="search-help" placeholder="Buscar genótipos…" title="Separe vários genótipos por vírgula" aria-label="Buscar genótipo"></label><span id="search-help" class="muted">Separe por vírgula</span><button id="clear-filters" class="quiet">Limpar todos os filtros</button><span id="count" class="count"></span></div>
       <div id="active-filters" class="active-filters" aria-label="Filtros ativos"></div>
       <div class="table-scroll" id="table-scroll" tabindex="0" aria-label="Matriz editável com rolagem"><table id="matrix"><caption class="sr-only">Comparativo de performance genética. Clique em uma célula para editar. Use os botões nos cabeçalhos para filtrar e ordenar.</caption><colgroup id="cols"></colgroup><thead id="head"></thead><tbody id="body"></tbody></table><div id="empty-state" hidden><strong>Nenhum genótipo nesta visão</strong><p>Revise os filtros ou inclua um novo material.</p><button id="empty-clear">Limpar filtros</button></div></div>
       <div class="matrix-footer"><span>Clique para editar · Tab avança · Enter confirma · Esc cancela</span></div>
@@ -130,6 +129,8 @@ window.SheetWriter = XLSX;
   const clone = value=>structuredClone(value);
   const norm = value=>String(value??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
   const uid = ()=>globalThis.crypto?.randomUUID?.() || 'row-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+  const genotypeTerms=query=>String(query??'').split(',').map(norm).filter(Boolean);
+  const matchesGenotype=(value,terms)=>!terms.length||terms.some(term=>norm(value).includes(term));
   const empty = value=>value===null || value===undefined || value==='';
   function parseNumber(value) {
     if (empty(value) || typeof value==='string' && !value.trim()) return null;
@@ -251,7 +252,9 @@ window.SheetWriter = XLSX;
     return true;
   }
   function viewRows(state) {
-    let rows=state.rows.filter(r=>(!state.onlyExperimental||r.experimental) && norm(r.genotype).includes(norm(state.search)) && Object.entries(state.filters).every(([id,f])=>matches(displayValue(r,id,state.scale),f)));
+    const terms=genotypeTerms(state.search);
+    const columnTerms=genotypeTerms(state.filters.genotype?.query);
+    let rows=state.rows.filter(r=>(!state.onlyExperimental||r.experimental) && matchesGenotype(r.genotype,terms) && Object.entries(state.filters).every(([id,f])=>id==='genotype'?matchesGenotype(r.genotype,columnTerms)&&matches(r.genotype,{...f,query:''}):matches(displayValue(r,id,state.scale),f)));
     if(state.sort) {
       const {id,direction}=state.sort, sign=direction==='desc'?-1:1;
       const c=COLUMNS.find(c=>c.id===id);
@@ -309,14 +312,14 @@ window.SheetWriter = XLSX;
     const text=norm(value);
     if(id==='cor') return ({'muito clara':'#82b78f','clara':'#9cc7a5','tend. escura':'#f5e3b2','escura':'#e8a29a'})[text]||'#eef0ed';
     if(id==='reologia'||id==='panificacao') {
-      const v=({'melhorador':'#66ad78','pão/melhorador':'#b8d7ae','pão':'#f5e3b2'})[text];if(v)return v;
+      const v=({'melhorador':'#66ad78','pão/melhorador':'#b8d7ae','pão/melhor':'#b8d7ae','pão':'#f5e3b2'})[text];if(v)return v;
       if(id==='panificacao')return ({'alta':'#9cc7a5','boa':'#b8d7ae','aceitável':'#f5e3b2','baixa':'#e8a29a'})[text]||'#eef0ed';
     }
     return '#eef0ed';
   }
   function knownCategory(id,value) {
     if(empty(value))return true;
-    const categories={cor:['muito clara','clara','tend. escura','escura'],reologia:['melhorador','pão/melhorador','pão'],panificacao:['alta','boa','aceitável','baixa','melhorador','pão/melhorador','pão']};
+    const categories={cor:['muito clara','clara','tend. escura','escura'],reologia:['melhorador','pão/melhorador','pão/melhor','pão'],panificacao:['alta','boa','aceitável','baixa','melhorador','pão/melhorador','pão/melhor','pão']};
     return !categories[id] || categories[id].includes(norm(value));
   }
   function booleanValue(v) {
@@ -411,7 +414,7 @@ window.SheetWriter = XLSX;
       ['Identificação #','Identificação original, não posição no ranking. IDs existentes são preservados na mesclagem.'],
       ['Experimental','Opcional: Sim ou Não. Se estiver vazio na mesclagem, preserva o destaque existente.'],
       ['ID interno','Identificador estável oculto. Preserve ao editar materiais existentes; deixe vazio para novos.'],
-      ['Categorias','Ciclo é texto. Cor: Muito Clara, Clara, Tend. Escura, Escura. Reologia: Melhorador, Pão/Melhorador, Pão. Panificação: Alta, Boa, Aceitável, Baixa. Outras categorias serão neutras.'],
+      ['Categorias','Ciclo é texto. Cor: Muito Clara, Clara, Tend. Escura, Escura. Reologia: Melhorador, Pão/Melhor, Pão. Panificação: Alta, Boa, Aceitável, Baixa. Outras categorias serão neutras.'],
       ['Importação','Não altere o sentido das notas sem atualizar a escala. Confirme a escala e revise a prévia antes de gravar.'],
       ['Cabeçalhos','Uma linha simples, sem mesclagem. É permitido reordenar colunas. A aba Metadados identifica cada coluna.'],
       ['Escopo',template?'Template vazio':scope==='all'?'Base completa, ordem manual':'Visão filtrada e ordenada'],
@@ -625,7 +628,7 @@ window.SheetWriter = XLSX;
     const presence=selectField('Informação',[['any','Todas as células'],['present','Com informação'],['empty','Sem informação']],f.presence||'any');presence.label.style.marginTop='18px';body.append(presence.label);
     let query,values=[],op,a,b;
     if(c.type==='text'){
-      query=field('Contém o texto','text',f.query||'');body.append(query.label,node('p','Selecione um ou vários valores (qualquer um dos selecionados).','muted'));
+      query=field(id==='genotype'?'Genótipos separados por vírgula':'Contém o texto','text',f.query||'');body.append(query.label,node('p','Selecione um ou vários valores (qualquer um dos selecionados).','muted'));
       const list=node('div',undefined,'value-list');const options=[...new Set(state.rows.map(r=>r[id]).filter(v=>!C.empty(v)))].sort((x,y)=>String(x).localeCompare(String(y),'pt-BR'));
       options.forEach(value=>{const item=checkField(value,f.values?.includes(value));values.push({value,input:item.input});list.append(item.label);});body.append(list);
     }else{

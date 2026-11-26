@@ -97,7 +97,7 @@
     const presence=selectField('Informação',[['any','Todas as células'],['present','Com informação'],['empty','Sem informação']],f.presence||'any');presence.label.style.marginTop='18px';body.append(presence.label);
     let query,values=[],op,a,b;
     if(c.type==='text'){
-      query=field('Contém o texto','text',f.query||'');body.append(query.label,node('p','Selecione um ou vários valores (qualquer um dos selecionados).','muted'));
+      query=field(id==='genotype'?'Genótipos separados por vírgula':'Contém o texto','text',f.query||'');body.append(query.label,node('p','Selecione um ou vários valores (qualquer um dos selecionados).','muted'));
       const list=node('div',undefined,'value-list');const options=[...new Set(state.rows.map(r=>r[id]).filter(v=>!C.empty(v)))].sort((x,y)=>String(x).localeCompare(String(y),'pt-BR'));
       options.forEach(value=>{const item=checkField(value,f.values?.includes(value));values.push({value,input:item.input});list.append(item.label);});body.append(list);
     }else{

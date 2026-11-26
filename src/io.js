@@ -33,7 +33,7 @@
       ['Identificação #','Identificação original, não posição no ranking. IDs existentes são preservados na mesclagem.'],
       ['Experimental','Opcional: Sim ou Não. Se estiver vazio na mesclagem, preserva o destaque existente.'],
       ['ID interno','Identificador estável oculto. Preserve ao editar materiais existentes; deixe vazio para novos.'],
-      ['Categorias','Ciclo é texto. Cor: Muito Clara, Clara, Tend. Escura, Escura. Reologia: Melhorador, Pão/Melhorador, Pão. Panificação: Alta, Boa, Aceitável, Baixa. Outras categorias serão neutras.'],
+      ['Categorias','Ciclo é texto. Cor: Muito Clara, Clara, Tend. Escura, Escura. Reologia: Melhorador, Pão/Melhor, Pão. Panificação: Alta, Boa, Aceitável, Baixa. Outras categorias serão neutras.'],
       ['Importação','Não altere o sentido das notas sem atualizar a escala. Confirme a escala e revise a prévia antes de gravar.'],
       ['Cabeçalhos','Uma linha simples, sem mesclagem. É permitido reordenar colunas. A aba Metadados identifica cada coluna.'],
       ['Escopo',template?'Template vazio':scope==='all'?'Base completa, ordem manual':'Visão filtrada e ordenada'],

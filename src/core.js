@@ -40,6 +40,8 @@
   const clone = value=>structuredClone(value);
   const norm = value=>String(value??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
   const uid = ()=>globalThis.crypto?.randomUUID?.() || 'row-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+  const genotypeTerms=query=>String(query??'').split(',').map(norm).filter(Boolean);
+  const matchesGenotype=(value,terms)=>!terms.length||terms.some(term=>norm(value).includes(term));
   const empty = value=>value===null || value===undefined || value==='';
   function parseNumber(value) {
     if (empty(value) || typeof value==='string' && !value.trim()) return null;
@@ -161,7 +163,9 @@
     return true;
   }
   function viewRows(state) {
-    let rows=state.rows.filter(r=>(!state.onlyExperimental||r.experimental) && norm(r.genotype).includes(norm(state.search)) && Object.entries(state.filters).every(([id,f])=>matches(displayValue(r,id,state.scale),f)));
+    const terms=genotypeTerms(state.search);
+    const columnTerms=genotypeTerms(state.filters.genotype?.query);
+    let rows=state.rows.filter(r=>(!state.onlyExperimental||r.experimental) && matchesGenotype(r.genotype,terms) && Object.entries(state.filters).every(([id,f])=>id==='genotype'?matchesGenotype(r.genotype,columnTerms)&&matches(r.genotype,{...f,query:''}):matches(displayValue(r,id,state.scale),f)));
     if(state.sort) {
       const {id,direction}=state.sort, sign=direction==='desc'?-1:1;
       const c=COLUMNS.find(c=>c.id===id);
@@ -219,14 +223,14 @@
     const text=norm(value);
     if(id==='cor') return ({'muito clara':'#82b78f','clara':'#9cc7a5','tend. escura':'#f5e3b2','escura':'#e8a29a'})[text]||'#eef0ed';
     if(id==='reologia'||id==='panificacao') {
-      const v=({'melhorador':'#66ad78','pão/melhorador':'#b8d7ae','pão':'#f5e3b2'})[text];if(v)return v;
+      const v=({'melhorador':'#66ad78','pão/melhorador':'#b8d7ae','pão/melhor':'#b8d7ae','pão':'#f5e3b2'})[text];if(v)return v;
       if(id==='panificacao')return ({'alta':'#9cc7a5','boa':'#b8d7ae','aceitável':'#f5e3b2','baixa':'#e8a29a'})[text]||'#eef0ed';
     }
     return '#eef0ed';
   }
   function knownCategory(id,value) {
     if(empty(value))return true;
-    const categories={cor:['muito clara','clara','tend. escura','escura'],reologia:['melhorador','pão/melhorador','pão'],panificacao:['alta','boa','aceitável','baixa','melhorador','pão/melhorador','pão']};
+    const categories={cor:['muito clara','clara','tend. escura','escura'],reologia:['melhorador','pão/melhorador','pão/melhor','pão'],panificacao:['alta','boa','aceitável','baixa','melhorador','pão/melhorador','pão/melhor','pão']};
     return !categories[id] || categories[id].includes(norm(value));
   }
   function booleanValue(v) {
