@@ -87,7 +87,7 @@
     const state={version:VERSION,internalScale:'comercial',storageId:'matriz-trigo-v2-'+legacy.id,
       title:legacy.title,subtitle:legacy.subtitle,groups:legacy.groups.slice(),
       headers:Object.fromEntries(COLUMNS.map(c=>[c.id,c.id==="brus"?c.label:legacy.headers[c.index]??c.label])),
-      columnOrder:DATA_COLUMNS.map(c=>c.id),hiddenColumns:[],theme:'original',scale:'comercial',filters:{},search:'',onlyExperimental:false,sort:null,deleted:[],rows:[]};
+      columnOrder:DATA_COLUMNS.map(c=>c.id),hiddenColumns:[],compact:true,theme:'original',scale:'comercial',filters:{},search:'',onlyExperimental:false,sort:null,deleted:[],rows:[]};
     state.rows=legacy.rows.map((r,i)=>({id:'legacy-'+i+'-'+r.cells[0],experimental:!!r.experimental,
       ...Object.fromEntries(COLUMNS.map(c=>[c.id,validateValue(c,c.index<oldCount?r.cells[c.index]:null,'legado')]))}));
     return state;
@@ -120,6 +120,7 @@
     if(typeof input.title!=='string' || typeof input.subtitle!=='string' || !Array.isArray(input.groups) || input.groups.length!==3 || input.groups.some(g=>typeof g!=='string')) throw Error('Títulos inválidos.');
     if(!input.headers || COLUMNS.some(c=>typeof input.headers[c.id]!=='string' || !input.headers[c.id].trim())) throw Error('Cabeçalhos inválidos.');
     const state=clone(input);
+    state.compact=typeof state.compact==='boolean'?state.compact:true;
     for(const row of state.rows) {
       if(typeof row.id!=='string' || typeof row.experimental!=='boolean') throw Error('Identidade ou destaque inválido.');
       for(const c of COLUMNS) {

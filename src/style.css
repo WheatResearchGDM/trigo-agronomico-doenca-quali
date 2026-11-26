@@ -12,3 +12,12 @@
 .column-list{max-height:55vh;overflow:auto}
 .column-option{display:grid;grid-template-columns:minmax(85px,1fr) minmax(70px,1fr) auto auto;align-items:center;gap:7px;padding:5px 0;border-bottom:1px solid var(--border)}
 .column-option button{padding:5px 7px}
+
+#density[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
+#matrix.compact .head-button{padding-inline:2px;gap:2px;font-size:.78rem}
+#matrix.compact .filter-icon{width:7px;height:7px}
+#matrix.compact thead tr:first-child th.group{font-size:.74rem;padding-inline:4px}
+#matrix.compact th.group span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#matrix.compact td{padding-inline:3px}
+#matrix.compact td[data-col=genotype]{padding-left:7px}
+#matrix.compact .actions button{padding-inline:3px}

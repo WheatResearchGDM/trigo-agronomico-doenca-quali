@@ -12,7 +12,7 @@ Abra `index.html` em um navegador moderno. O arquivo contém fonte Montserrat, d
 - “Exportar” oferece Excel, CSV, PNG, HTML e JSON. Excel, CSV e PNG permitem visão atual ou base completa. HTML e JSON sempre contêm a base completa.
 - Guarde um backup JSON ou HTML atualizado. O salvamento automático é local ao navegador, sem sincronização entre usuários ou dispositivos.
 
-A opção **Colunas** permite ocultar e reordenar. O genótipo permanece fixo. As novas colunas começam vazias. DEE e Estat. ficam mais vermelhos com valores mais altos, e Prot. fica mais verde. Esses três valores e cores são independentes da escala ativa.
+O **Modo compacto** reduz a largura da tabela e mantém os números em negrito. A preferência é salva no navegador. A opção **Colunas** permite ocultar e reordenar. O genótipo permanece fixo. As novas colunas começam vazias. DEE e Estat. ficam mais vermelhos com valores mais altos, e Prot. fica mais verde. Esses três valores e cores são independentes da escala ativa.
 
 ## Dados e escalas
 
