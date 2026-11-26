@@ -6,9 +6,10 @@
   function exportRows(state,scope){return scope==='all'?state.rows:C.viewRows(state);}
   function workbook(state,{scope='view',scale=state.scale,template=false}={},X=root.SheetWriter){
     if(!X)throw Error('Biblioteca Excel indisponível. Abra novamente o HTML completo.');
-    const columns=template||scope==='all'?C.COLUMNS:[C.COLUMNS[0],...C.visibleColumns(state)];
+    const columns=template||scope==='all'?C.COLUMNS.slice():[C.COLUMNS[0],...C.visibleColumns(state)];
+    columns.splice(2,0,{id:'gid',label:'GID',type:'text',group:-1});
     const rows=template?[]:exportRows(state,scope), wb=X.utils.book_new();
-    const headers=columns.map(c=>state.headers[c.id]).concat('Experimental','ID interno');
+    const headers=columns.map(c=>c.id==='gid'?c.label:state.headers[c.id]).concat('Experimental','ID interno');
     const data=[headers,...rows.map(r=>columns.map(c=>C.displayValue(r,c.id,scale)).concat(r.experimental?'Sim':'Não',r.id))];
     const ws=X.utils.aoa_to_sheet(data),theme=C.THEMES[state.theme];
     ws['!cols']=columns.map(c=>({hidden:c.id==='originalId',wch:c.id==='genotype'?26:c.type==='text'?18:12})).concat({wch:16},{wch:42,hidden:true});
@@ -20,7 +21,8 @@
       const column=columns[c],row=rows[r-1];
       const bg=r===0?(column?.group>=0?theme.groups[column.group]:theme.accent):column && c>1?C.color(state,column.id,row[column.id]):'#f7f8f6';
       cell.s={font:{name:'Montserrat',sz:11,bold:r===0||column?.type!=="text",color:{rgb:r===0?'FFFFFF':'233A32'}},fill:{fgColor:{rgb:bg.slice(1)}},alignment:{vertical:'center',horizontal:c===1?'left':'center',wrapText:true},border:{bottom:{style:'hair',color:{rgb:'FFFFFF'}}}};
-      if(cell.t==='n')cell.z='0.####################';
+      if(column?.id==='gid')cell.z='@';
+      else if(cell.t==='n')cell.z='0.####################';
     }
     X.utils.book_append_sheet(wb,ws,'Dados');
     const instructions=[
@@ -30,6 +32,7 @@
       ['Números','Use células numéricas do Excel ou textos pt-BR como 106,3; 5.377,2; 6,5. Notas aceitam decimais entre 1 e 9.'],
       ['Vazios','Vazio significa ausência de informação, nunca zero. Ao mesclar, vazios preservam os dados atuais por padrão.'],
       ['Genótipo','Obrigatório e único. Espaços extras e diferenças de maiúsculas/minúsculas não criam outro material.'],
+      ['GID','Código opcional de controle interno. Preencha como texto para preservar zeros à esquerda.'],
       ['Identificação #','Identificação original, não posição no ranking. IDs existentes são preservados na mesclagem.'],
       ['Experimental','Opcional: Sim ou Não. Se estiver vazio na mesclagem, preserva o destaque existente.'],
       ['ID interno','Identificador estável oculto. Preserve ao editar materiais existentes; deixe vazio para novos.'],
@@ -42,7 +45,7 @@
     const guide=X.utils.aoa_to_sheet(instructions);guide['!cols']=[{wch:28},{wch:110}];guide['!rows']=instructions.map(()=>({hpt:42}));
     Object.entries(guide).forEach(([k,v])=>{if(!k.startsWith('!'))v.s={font:{name:'Montserrat',sz:11},alignment:{wrapText:true,vertical:'center'}};});
     X.utils.book_append_sheet(wb,guide,'Instruções');
-    const metadata=[['chave','valor'],['formato','matriz-trigo'],['versao',C.VERSION],['escala',scale],['escopo',template?'template':scope],['escalaInterna','comercial'],['geradoEm',new Date().toISOString()],...C.COLUMNS.map(c=>['coluna:'+state.headers[c.id],c.id]),['coluna:Experimental','experimental'],['coluna:ID interno','id']];
+    const metadata=[['chave','valor'],['formato','matriz-trigo'],['versao',C.VERSION],['escala',scale],['escopo',template?'template':scope],['escalaInterna','comercial'],['geradoEm',new Date().toISOString()],...C.COLUMNS.map(c=>['coluna:'+state.headers[c.id],c.id]),['coluna:GID','gid'],['coluna:Experimental','experimental'],['coluna:ID interno','id']];
     const meta=X.utils.aoa_to_sheet(metadata);meta['!cols']=[{wch:32},{wch:34}];X.utils.book_append_sheet(wb,meta,'Metadados');
     wb.Props={Title:state.title,Subject:`Matriz de trigo — escala ${scale}`,Author:'Matriz de performance genética',Comments:'Formato 3; dados numéricos de notas na escala indicada em Metadados.'};
     return wb;
@@ -53,10 +56,19 @@
     if(!book.Sheets.Dados)throw Error('A planilha deve conter a aba “Dados”. Use o template disponível.');
     const range=book.Sheets.Dados['!fullref']||book.Sheets.Dados['!ref'];
     if(range){const end=X.utils.decode_range(range).e;if(end.r>10000 || end.c>100)throw Error('Limite: 10.000 genótipos e 101 colunas.');}
-    const table=X.utils.sheet_to_json(book.Sheets.Dados,{header:1,raw:true,defval:null,blankrows:true});
+    const sheet=book.Sheets.Dados;
+    const table=X.utils.sheet_to_json(sheet,{header:1,raw:true,defval:null,blankrows:true});
+    const gidIndex=table[0]?.findIndex(value=>C.norm(value)==='gid')??-1;
+    if(gidIndex>=0&&sheet['!ref']){
+      const start=X.utils.decode_range(sheet['!ref']).s;
+      for(let i=1;i<table.length;i++){
+        const cell=sheet[X.utils.encode_cell({r:start.r+i,c:start.c+gidIndex})];
+        if(cell?.t==='n'&&/^0\d+$/.test(cell.w??''))table[i][gidIndex]=cell.w;
+      }
+    }
     const meta=book.Sheets.Metadados?X.utils.sheet_to_json(book.Sheets.Metadados,{header:1,raw:true,defval:null}):[];
     const metadata=Object.fromEntries(meta.slice(1).filter(r=>typeof r[0]==='string').map(r=>[r[0],r[1]]));
-    const columnMap=Object.fromEntries(Object.entries(metadata).filter(([k,v])=>k.startsWith('coluna:')&&[...C.COLUMNS.map(c=>c.id),'experimental','id'].includes(v)).map(([k,v])=>[k.slice(7),v]));
+    const columnMap=Object.fromEntries(Object.entries(metadata).filter(([k,v])=>k.startsWith('coluna:')&&[...C.COLUMNS.map(c=>c.id),'experimental','id','gid'].includes(v)).map(([k,v])=>[k.slice(7),v]));
     if(metadata.versao && ![2,C.VERSION].includes(Number(metadata.versao)))throw Error('Versão de metadados não suportada: '+metadata.versao);
     return {table,metadata,columnMap,scale:['comercial','pesquisa','legado'].includes(metadata.escala)?metadata.escala:''};
   }

@@ -102,6 +102,10 @@
       if(empty(r.originalId) || numbers.has(String(r.originalId))) throw Error('Identificação # ausente ou duplicada.'); numbers.add(String(r.originalId));
     }
   }
+  function normalizeGid(value) {
+    const code=String(value??'').trim();
+    return code || undefined;
+  }
   function validateState(input) {
     if(!input || ![2,VERSION].includes(input.version) || input.internalScale!=='comercial') throw Error('Backup incompatível: formato 2 ou 3 e escala interna comercial obrigatórios.');
     if(input.version===2){
@@ -125,6 +129,8 @@
     state.compact=typeof state.compact==='boolean'?state.compact:true;
     for(const row of state.rows) {
       if(typeof row.id!=='string' || typeof row.experimental!=='boolean') throw Error('Identidade ou destaque inválido.');
+      const gid=normalizeGid(row.gid);
+      if(gid===undefined)delete row.gid;else row.gid=gid;
       for(const c of COLUMNS) {
         if(c.type!=='text' && !empty(row[c.id]) && typeof row[c.id]!=='number') throw Error('Backup contém número armazenado como texto.');
         row[c.id]=validateValue(c,row[c.id]);
@@ -243,8 +249,8 @@
     if(!['comercial','pesquisa','legado'].includes(scale))throw Error('Escolha explicitamente a escala de origem.');
     if(!['merge','replace'].includes(mode))throw Error('Modo de importação inválido.');
     const errors=[],warnings=[],entries=[],aliases=new Map();
-    COLUMNS.forEach(c=>[c.id,c.label,state.headers[c.id]].forEach(a=>{const key=norm(a);if(!aliases.has(key))aliases.set(key,c.id);else if(aliases.get(key)!==c.id)aliases.set(key,null);}));
-    aliases.set('brus.','brus');aliases.set('experimental','experimental');aliases.set('id interno','id');aliases.set('__id','id');
+    COLUMNS.forEach(c=>[c.id,c.label,c.label.replace(/\.$/,''),state.headers[c.id]].forEach(a=>{const key=norm(a);if(!aliases.has(key))aliases.set(key,c.id);else if(aliases.get(key)!==c.id)aliases.set(key,null);}));
+    aliases.set('brus.','brus');aliases.set('gid','gid');aliases.set('experimental','experimental');aliases.set('id interno','id');aliases.set('__id','id');
     const keys=(table[0]||[]).map(h=>Object.hasOwn(columnMap,String(h))?columnMap[String(h)]:aliases.get(norm(h)));
     (table[0]||[]).forEach((h,i)=>{if(!keys[i])warnings.push('Cabeçalho desconhecido ou ambíguo ignorado: '+h);});
     if(!keys.includes('genotype'))errors.push('Cabeçalho GENÓTIPO obrigatório.');
@@ -255,7 +261,7 @@
       if(!table[i].some(v=>!empty(v)))continue;
       const record={},present=new Set(keys.filter(Boolean));
       try {
-        keys.forEach((id,j)=>{if(!id)return;const value=table[i][j];record[id]=id==='id'?String(value??'').trim():id==='experimental'?booleanValue(value):validateValue(id,value,scale);});
+        keys.forEach((id,j)=>{if(!id)return;const value=table[i][j];record[id]=id==='id'?String(value??'').trim():id==='experimental'?booleanValue(value):id==='gid'?normalizeGid(value):validateValue(id,value,scale);});
         if(!norm(record.genotype))throw Error('Nome do genótipo vazio.');
         if(seenNames.has(norm(record.genotype)))throw Error('Nome duplicado no arquivo: '+record.genotype);seenNames.add(norm(record.genotype));
         if(record.id && seenIds.has(record.id))throw Error('ID interno duplicado no arquivo.');if(record.id)seenIds.add(record.id);
@@ -276,6 +282,10 @@
           row.originalId=row.originalId||existing?.originalId||nextOriginalId([...result,...state.rows]);
           if(result.some(r=>r.id===row.id))throw Error('ID interno já existe na base.');
           result.push(row);added++;
+        }
+        if(present.has('gid')) {
+          if(record.gid!==undefined)row.gid=record.gid;
+          else if(eraseBlanks)delete row.gid;
         }
         COLUMNS.forEach(c=>{if(!knownCategory(c.id,row[c.id]))warnings.push(`Linha ${i+1}, ${c.label}: categoria “${row[c.id]}” ficará neutra para revisão.`);});
         entries.push({line:i+1,name:record.genotype,action:mode==='merge'&&existing?'Atualizado':'Novo',rowId:row.id});

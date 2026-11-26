@@ -8,6 +8,23 @@ vm.runInContext(fs.readFileSync('vendor/xlsx-js-style-1.2.0.js','utf8'),writerCo
 const Writer=writerContext.XLSX;
 const legacy=JSON.parse(fs.readFileSync('reference/legacy-data.json','utf8'));
 const fresh=()=>C.freshState(legacy);
+test('GID fica no Excel e no backup, preserva zeros e não vira coluna da matriz',()=>{
+ const state=fresh();
+ const template=IO.workbook(state,{template:true},Writer);
+ assert.equal(template.Sheets.Dados.C1.v,'GID');
+ state.rows[0].gid='000123';
+ const book=IO.workbook(state,{scope:'all'},Writer);
+ assert.equal(book.Sheets.Dados.C2.t,'s');
+ const read=IO.readWorkbook(Writer.write(book,{type:'buffer',bookType:'xlsx'}),Reader);
+ const preview=C.importPreview(state,read.table,{scale:read.scale,mode:'replace',columnMap:read.columnMap});
+ assert.deepEqual(preview.errors,[]);
+ assert.equal(preview.rows[0].gid,'000123');
+ const incoming=[['GENÓTIPO','GID','Acam'],[state.rows[0].genotype,'',6]];
+ assert.equal(C.importPreview(state,incoming,{scale:'comercial'}).rows[0].gid,'000123');
+ assert.equal(C.importPreview(state,incoming,{scale:'comercial',eraseBlanks:true}).rows[0].gid,undefined);
+ assert.equal(C.validateState(state).rows[0].gid,'000123');
+ assert(!C.visibleColumns(state).some(c=>c.id==='gid'));
+});
 test('busca múltiplos genótipos e reconhece as duas grafias de Pão/Melhor',()=>{
  const state=fresh();
  state.search=' bio2322337, , ORS_FERRARI, inexistente ';
