@@ -18,17 +18,26 @@
     $('commercial').setAttribute('aria-pressed',state.scale==='comercial');$('research').setAttribute('aria-pressed',state.scale==='pesquisa');
     $('scale-description').textContent=state.scale==='comercial'?'Notas de 1 a 9 · quanto maior, melhor':'Notas de 1 a 9 · quanto menor, melhor';
     $('legend-scale').textContent=state.scale==='comercial'?'Escala comercial':'Escala pesquisa';$('legend-ticks').replaceChildren(...Array.from({length:9},(_,i)=>node('span',state.scale==='comercial'?i+1:9-i)));
-    $('search').value=state.search;$('experimental').checked=state.onlyExperimental;$('undo').disabled=!state.deleted?.length;
-    $('manual').classList.toggle('selected',!state.sort);$('rank-index').classList.toggle('selected',state.sort?.id==='rdIndex'&&state.sort.direction==='desc');$('rank-yield').classList.toggle('selected',state.sort?.id==='rdYield'&&state.sort.direction==='desc');
-    $('sort-label').textContent=state.sort?state.headers[state.sort.id]+' · '+(state.sort.direction==='asc'?'crescente':'decrescente')+' · Volte à ordem manual para mover genótipos':'Identificação # preservada · use Subir e Descer para organizar';
+    $('search').value=state.search;$('undo').disabled=!state.deleted?.length;
     $('active-filters').replaceChildren(...Object.entries(state.filters).map(([id,f])=>{const b=button(filterDescription(id,f)+' ×',()=>{delete state.filters[id];refresh();});b.setAttribute('aria-label','Remover filtro '+filterDescription(id,f));return b;}));
-    const first=node('tr'),second=node('tr');first.append(makeHeader(C.COLUMNS[0],2),makeHeader(C.COLUMNS[1],2));state.groups.forEach((label,i)=>{const th=node('th',label,'group '+['agro','fito','qual'][i]);th.colSpan=[4,6,5][i];th.scope='colgroup';first.append(th);});const actions=node('th','Ações');actions.rowSpan=2;first.append(actions);C.COLUMNS.slice(2).forEach(c=>second.append(makeHeader(c)));$('head').replaceChildren(first,second);
-    const widths=[52,220,88,100,64,68,62,62,62,56,56,62,62,62,105,128,112,166];$('cols').replaceChildren(...widths.map(w=>{const col=node('col');col.style.width=w+'px';return col;}));
+    const columns=C.visibleColumns(state),groups=C.columnGroups(columns);
+    const first=node('tr'),second=node('tr'),span=groups.length?2:1;
+    first.append(makeHeader(columns[0],span));
+    for(const {group,columns:items} of groups){
+      const th=node('th',state.groups[group],'group '+['agro','fito','qual'][group]);
+      th.colSpan=items.length;th.style.color=C.THEMES[state.theme].groupInk?.[group]||'';th.scope='colgroup';first.append(th);
+      items.forEach(c=>second.append(makeHeader(c)));
+    }
+    const actions=node('th','Ações');actions.rowSpan=span;first.append(actions);
+    $('head').replaceChildren(...(groups.length?[first,second]:[first]));
+    const widths=columns.map(c=>c.id==='genotype'?210:c.type==='number'?102:c.type==='text'?116:83).concat(110);
+    $('matrix').style.minWidth=widths.reduce((sum,w)=>sum+w,0)+'px';
+    $('cols').replaceChildren(...widths.map(w=>{const col=node('col');col.style.width=w+'px';return col;}));
     const rows=C.viewRows(state),fragment=document.createDocumentFragment();
     rows.forEach((row,index)=>{
-      const tr=node('tr');tr.dataset.id=row.id;if(row.experimental)tr.classList.add('experimental');
-      C.COLUMNS.forEach(c=>{const td=node('td',C.format(C.displayValue(row,c.id,state.scale)));td.dataset.row=row.id;td.dataset.col=c.id;td.tabIndex=0;td.setAttribute('aria-label',state.headers[c.id]+' · '+row.genotype+' · '+td.textContent);if(c.index>1)td.style.backgroundColor=C.color(state,c.id,row[c.id]);if([6,12].includes(c.index))td.classList.add('group-start');if(!C.knownCategory(c.id,row[c.id])){td.classList.add('review');td.title='Categoria sem classificação de cor. Disponível para revisão.';}if(c.id==='originalId')td.title='Identificação original; preservada ao ordenar e mesclar.';else td.onclick=()=>startEdit(td);tr.append(td);});
-      const cell=node('td',undefined,'actions'),star=button(row.experimental?'★':'☆',()=>{const target=state.rows.find(r=>r.id===row.id);target.experimental=!target.experimental;refresh();},'star');star.setAttribute('aria-pressed',row.experimental);star.setAttribute('aria-label','Alternar destaque experimental de '+row.genotype);star.title='Alternar destaque experimental';cell.append(star);
+      const tr=node('tr');tr.dataset.id=row.id;
+      columns.forEach(c=>{const td=node('td',C.format(C.displayValue(row,c.id,state.scale)));td.dataset.row=row.id;td.dataset.col=c.id;td.tabIndex=0;td.setAttribute('aria-label',state.headers[c.id]+' · '+row.genotype+' · '+td.textContent);if(c.group>=0)td.style.backgroundColor=C.color(state,c.id,row[c.id]);if(c.type!=='text')td.classList.add('numeric');if(!C.knownCategory(c.id,row[c.id])){td.classList.add('review');td.title='Categoria sem classificação de cor. Disponível para revisão.';}if(c.id==='originalId')td.title='Identificação original; preservada ao ordenar e mesclar.';else td.onclick=()=>startEdit(td);tr.append(td);});
+      const cell=node('td',undefined,'actions');
       for(const [label,direction,disabled]of [['↑',-1,index===0],['↓',1,index===rows.length-1]]){const b=button(label,()=>{C.moveRow(state,row.id,direction);refresh();focusCell(row.id,'genotype');});b.disabled=!!state.sort||disabled;b.title=state.sort?'Volte à ordem manual para mover genótipos':direction<0?'Subir':'Descer';b.setAttribute('aria-label',(direction<0?'Subir ':'Descer ')+row.genotype);cell.append(b);}
       const del=button('×',()=>confirmDelete(row.id),'delete');del.title='Excluir genótipo';del.setAttribute('aria-label','Excluir '+row.genotype);cell.append(del);tr.append(cell);fragment.append(tr);
     });
@@ -61,8 +70,8 @@
   $('body').addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const td=e.target.closest('td[data-col]');if(!td||td.dataset.col==='originalId')return;if(e.key==='Enter'||e.key==='F2'){e.preventDefault();startEdit(td);}else if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();startEdit(td,e.key);}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();startEdit(td,'');}});
   $('body').addEventListener('paste',e=>{
     const td=e.target.closest('td[data-col]');if(!td||td.dataset.col==='originalId')return;const content=e.clipboardData.getData('text/plain');if(e.target.tagName==='INPUT'&&!/[\t\r\n]/.test(content))return;
-    e.preventDefault();const grid=content.replace(/\r/g,'').replace(/\n$/,'').split('\n').map(r=>r.split('\t')),visible=C.viewRows(state),ri=visible.findIndex(r=>r.id===td.dataset.row),ci=C.COLUMNS.findIndex(c=>c.id===td.dataset.col),changes=[];
-    try{if(ri+grid.length>visible.length)throw Error('A colagem excede as linhas visíveis. Inclua os genótipos antes de colar.');for(let r=0;r<grid.length;r++)for(let c=0;c<grid[r].length;c++){const column=C.COLUMNS[ci+c];if(!column)throw Error('A colagem excede as colunas da matriz.');try{C.validateValue(column,grid[r][c],state.scale);}catch(error){throw Error(visible[ri+r].genotype+' · '+column.label+': '+error.message);}changes.push({rowId:visible[ri+r].id,columnId:column.id,value:grid[r][c]});}C.editCells(state,changes);activeEdit=null;refresh();focusCell(td.dataset.row,td.dataset.col);notice(`${changes.length} células coladas e salvas.`);}catch(error){if(!activeEdit)startEdit(td);cellError(activeEdit,error.message);}
+    e.preventDefault();const columns=C.visibleColumns(state),grid=content.replace(/\r/g,'').replace(/\n$/,'').split('\n').map(r=>r.split('\t')),visible=C.viewRows(state),ri=visible.findIndex(r=>r.id===td.dataset.row),ci=columns.findIndex(c=>c.id===td.dataset.col),changes=[];
+    try{if(ri+grid.length>visible.length)throw Error('A colagem excede as linhas visíveis. Inclua os genótipos antes de colar.');for(let r=0;r<grid.length;r++)for(let c=0;c<grid[r].length;c++){const column=columns[ci+c];if(!column)throw Error('A colagem excede as colunas da matriz.');try{C.validateValue(column,grid[r][c],state.scale);}catch(error){throw Error(visible[ri+r].genotype+' · '+column.label+': '+error.message);}changes.push({rowId:visible[ri+r].id,columnId:column.id,value:grid[r][c]});}C.editCells(state,changes);activeEdit=null;refresh();focusCell(td.dataset.row,td.dataset.col);notice(`${changes.length} células coladas e salvas.`);}catch(error){if(!activeEdit)startEdit(td);cellError(activeEdit,error.message);}
   });
   function closeDialog(){if(activeEdit)commitEdit();$('dialog').close();dialogUrls.forEach(URL.revokeObjectURL);dialogUrls=[];}
   function openDialog(title,wide=false){$('dialog-title').textContent=title;$('dialog-body').replaceChildren();$('dialog').classList.toggle('wide',wide);if(!$('dialog').open)$('dialog').showModal();return $('dialog-body');}
@@ -72,15 +81,14 @@
   function checkField(text,checked=false){const label=node('label',undefined,'check-label'),input=node('input');input.type='checkbox';input.checked=checked;label.append(input,node('span',text));return{label,input};}
   function showError(parent,message){let error=parent.querySelector(':scope > .error-box');if(!error){error=node('div',undefined,'error-box');error.setAttribute('role','alert');parent.append(error);}error.textContent=message;}
   function clearFilters(){state.filters={};state.search='';state.onlyExperimental=false;refresh();}
-  $('clear-filters').onclick=clearFilters;$('empty-clear').onclick=clearFilters;$('search').oninput=e=>{state.search=e.target.value;refresh();};$('experimental').onchange=e=>{state.onlyExperimental=e.target.checked;refresh();};
-  $('manual').onclick=()=>{state.sort=null;refresh();};$('rank-index').onclick=()=>{state.sort={id:'rdIndex',direction:'desc'};refresh();};$('rank-yield').onclick=()=>{state.sort={id:'rdYield',direction:'desc'};refresh();};
+  $('clear-filters').onclick=clearFilters;$('empty-clear').onclick=clearFilters;$('search').oninput=e=>{state.search=e.target.value;refresh();};
   document.querySelectorAll('[data-scale]').forEach(b=>b.onclick=()=>{C.switchScale(state,b.dataset.scale);refresh();});
   $('add').onclick=()=>{const body=openDialog('Incluir genótipo'),name=field('Nome do genótipo');name.input.required=true;body.append(name.label,node('p','O novo material será incluído no final da ordem manual, com as células de dados vazias.','muted'));const submit=()=>{try{const row=C.addRow(state,name.input.value);state.sort=null;state.filters={};state.search='';state.onlyExperimental=false;closeDialog();refresh();focusCell(row.id,'genotype');notice(row.genotype+' incluído. Filtros limpos para exibir o novo material.');}catch(e){showError(body,e.message);}};body.append(button('Incluir genótipo',submit,'primary'));name.input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submit();}};name.input.focus();};
-  function confirmDelete(id){const row=state.rows.find(r=>r.id===id),body=openDialog('Excluir genótipo');body.append(node('p','Excluir “'+row.genotype+'” (# '+row.originalId+')?'),node('p','Você poderá restaurar os dados, o destaque e a posição usando Desfazer exclusão.','muted'));const actions=node('div',undefined,'dialog-actions');actions.append(button('Cancelar',closeDialog),button('Excluir genótipo',()=>{C.deleteRow(state,id);closeDialog();refresh();notice(row.genotype+' excluído. Use Desfazer exclusão para restaurar.');},'danger'));body.append(actions);}
+  function confirmDelete(id){const row=state.rows.find(r=>r.id===id),body=openDialog('Excluir genótipo');body.append(node('p','Excluir “'+row.genotype+'”?'),node('p','Você poderá restaurar os dados e a posição usando Desfazer exclusão.','muted'));const actions=node('div',undefined,'dialog-actions');actions.append(button('Cancelar',closeDialog),button('Excluir genótipo',()=>{C.deleteRow(state,id);closeDialog();refresh();notice(row.genotype+' excluído. Use Desfazer exclusão para restaurar.');},'danger'));body.append(actions);}
   $('undo').onclick=()=>{try{const row=C.undoDelete(state);refresh();if(row)notice(row.genotype+' restaurado na posição manual original.');}catch(e){notice(e.message,true);}};
   function openFilter(id){
     const c=C.COLUMNS.find(c=>c.id===id),f=C.clone(state.filters[id]||{}),body=openDialog('Filtrar e ordenar · '+state.headers[id]);
-    const sortbar=node('div',undefined,'button-group');sortbar.append(button(c.type==='text'?'A–Z':'Crescente',()=>{state.sort={id,direction:'asc'};closeDialog();refresh();}),button(c.type==='text'?'Z–A':'Decrescente',()=>{state.sort={id,direction:'desc'};closeDialog();refresh();}));body.append(sortbar);
+    const sortbar=node('div',undefined,'button-group');sortbar.append(button(c.type==='text'?'A–Z':'Crescente',()=>{state.sort={id,direction:'asc'};closeDialog();refresh();}),button(c.type==='text'?'Z–A':'Decrescente',()=>{state.sort={id,direction:'desc'};closeDialog();refresh();}));if(state.sort)sortbar.append(button('Limpar classificação',()=>{state.sort=null;closeDialog();refresh();}));body.append(sortbar);
     const presence=selectField('Informação',[['any','Todas as células'],['present','Com informação'],['empty','Sem informação']],f.presence||'any');presence.label.style.marginTop='18px';body.append(presence.label);
     let query,values=[],op,a,b;
     if(c.type==='text'){
@@ -101,15 +109,50 @@
     $(id).onblur=e=>{const value=e.target.textContent.trim().replace(/[\r\n]+/g,' ');if(!value||value.length>500){e.target.textContent=state[id];notice('Use um texto de 1 a 500 caracteres.',true);return;}state[id]=value;document.title=state.title;save();};
     $(id).onpaste=e=>{e.preventDefault();const text=e.clipboardData.getData('text/plain').replace(/[\r\n\t]+/g,' ');const selection=window.getSelection();if(selection.rangeCount){const range=selection.getRangeAt(0);range.deleteContents();range.insertNode(document.createTextNode(text));range.collapse(false);selection.removeAllRanges();selection.addRange(range);}};
   }
+  $('columns').onclick=()=>{
+    const body=openDialog('Colunas da tabela');
+    const order=state.columnOrder.slice(),hidden=new Set(state.hiddenColumns);
+    const list=node('div',undefined,'column-list');
+    function draw(){
+      list.replaceChildren();
+      order.forEach((id,index)=>{
+        const column=C.DATA_COLUMNS.find(c=>c.id===id);
+        const row=node('div',undefined,'column-option');
+        const toggle=checkField(state.headers[id],!hidden.has(id));
+        toggle.input.onchange=()=>{if(toggle.input.checked)hidden.delete(id);else hidden.add(id);};
+        row.append(toggle.label,node('span',state.groups[column.group],'muted'));
+        for(const [step,label] of [[-1,'Subir'],[1,'Descer']]){
+          const move=button(label,()=>{
+            [order[index],order[index+step]]=[order[index+step],order[index]];
+            draw();
+            const moved=list.children[index+step].querySelectorAll('button')[step<0?0:1];
+            (moved.disabled?moved.parentElement.querySelector('input'):moved).focus();
+          });
+          move.disabled=index+step<0||index+step>=order.length;
+          move.setAttribute('aria-label',label+' '+state.headers[id]);
+          row.append(move);
+        }
+        list.append(row);
+      });
+    }
+    draw();
+    const actions=node('div',undefined,'dialog-actions');
+    actions.append(button('Restaurar padrão',()=>{order.splice(0,order.length,...C.DATA_COLUMNS.map(c=>c.id));hidden.clear();draw();}),button('Aplicar colunas',()=>{
+      state.columnOrder=order;
+      state.hiddenColumns=Array.from(hidden);
+      closeDialog();refresh();
+    },'primary'));
+    body.append(node('p','Marque e reordene as colunas. Genótipo permanece fixo.','muted'),list,actions);
+  };
   $('settings').onclick=()=>{
     const body=openDialog('Personalizar matriz',true),theme=selectField('Tema',[['original','Original da matriz'],['azul','Azul'],['biotrigo','Biotrigo']],state.theme);body.append(theme.label);
     const title=field('Título','text',state.title),subtitle=field('Subtítulo','text',state.subtitle);body.append(title.label,subtitle.label,node('h3','Grupos e cabeçalhos'));
-    const groupFields=state.groups.map(g=>field('Grupo','text',g)),grid=node('div',undefined,'settings-columns');groupFields.forEach(f=>grid.append(f.label));const headerFields=C.COLUMNS.map(c=>({c,...field(c.label,'text',state.headers[c.id])}));headerFields.forEach(f=>grid.append(f.label));body.append(grid,node('p','Os identificadores das colunas e o significado dos dados são preservados ao renomear.','muted'));
-    body.append(button('Salvar personalização',()=>{try{const all=[title,subtitle,...groupFields,...headerFields];if(all.some(f=>!f.input.value.trim()||f.input.value.length>500))throw Error('Preencha todos os nomes com até 500 caracteres.');const labels=headerFields.map(f=>C.norm(f.input.value));if(new Set(labels).size!==labels.length||labels.includes('experimental')||labels.includes('id interno'))throw Error('Os cabeçalhos devem ser únicos e não podem usar Experimental ou ID interno.');state.theme=theme.input.value;state.title=title.input.value.trim();state.subtitle=subtitle.input.value.trim();state.groups=groupFields.map(f=>f.input.value.trim());state.headers=Object.fromEntries(headerFields.map(f=>[f.c.id,f.input.value.trim()]));closeDialog();refresh();}catch(e){showError(body,e.message);}},'primary'));
+    const groupFields=state.groups.map(g=>field('Grupo','text',g)),grid=node('div',undefined,'settings-columns');groupFields.forEach(f=>grid.append(f.label));const headerFields=C.COLUMNS.slice(1).map(c=>({c,...field(c.label,'text',state.headers[c.id])}));headerFields.forEach(f=>grid.append(f.label));body.append(grid,node('p','Os identificadores das colunas e o significado dos dados são preservados ao renomear.','muted'));
+    body.append(button('Salvar personalização',()=>{try{const all=[title,subtitle,...groupFields,...headerFields];if(all.some(f=>!f.input.value.trim()||f.input.value.length>500))throw Error('Preencha todos os nomes com até 500 caracteres.');const labels=headerFields.map(f=>C.norm(f.input.value));if(new Set(labels).size!==labels.length||labels.includes('experimental')||labels.includes('id interno'))throw Error('Os cabeçalhos devem ser únicos e não podem usar Experimental ou ID interno.');state.theme=theme.input.value;state.title=title.input.value.trim();state.subtitle=subtitle.input.value.trim();state.groups=groupFields.map(f=>f.input.value.trim());state.headers={...state.headers,...Object.fromEntries(headerFields.map(f=>[f.c.id,f.input.value.trim()]))};closeDialog();refresh();}catch(e){showError(body,e.message);}},'primary'));
   };
   function exportOptions(body,template=false){const scope=selectField('Linhas',[['view','Visão atual · filtros e ordem exibidos'],['all','Base completa · ordem manual']],'view'),scale=selectField('Escala do arquivo',[['comercial','Comercial · 9 = melhor'],['pesquisa','Pesquisa · 1 = melhor']],state.scale);const grid=node('div',undefined,'form-grid');if(!template)grid.append(scope.label);grid.append(scale.label);body.append(grid);return{scope:()=>scope.input.value,scale:()=>scale.input.value};}
   function saveExcel(options){const wb=IO.workbook(state,options);const bytes=window.SheetWriter.write(wb,{type:'array',bookType:'xlsx'});IO.download(bytes,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',IO.baseName(options.template?'template':'matriz',options.scale)+'.xlsx');notice('Excel exportado na escala '+options.scale+'.');}
-  $('template').onclick=()=>{const body=openDialog('Baixar template Excel'),options=exportOptions(body,true);body.append(node('p','Arquivo vazio com as abas Dados, Instruções e Metadados. Todas as nove colunas de notas usam a escala escolhida.','muted'),button('Baixar template .xlsx',()=>{try{saveExcel({template:true,scale:options.scale()});}catch(e){showError(body,e.message);}},'primary'));};
+  $('template').onclick=()=>{const body=openDialog('Baixar template Excel'),options=exportOptions(body,true);body.append(node('p','Arquivo vazio com as abas Dados, Instruções e Metadados. As colunas de notas usam a escala escolhida. DEE, Estat. e Prot. mantêm seus valores.','muted'),button('Baixar template .xlsx',()=>{try{saveExcel({template:true,scale:options.scale()});}catch(e){showError(body,e.message);}},'primary'));};
   $('exports').onclick=()=>{
     const body=openDialog('Exportar matriz'),options=exportOptions(body),layout=selectField('Formato do PNG',[['auto','Altura automática · matriz completa'],['panorama','Panorâmico 16:9 · dividir em partes se necessário']],'auto');body.append(layout.label);
     const grid=node('div',undefined,'export-buttons');
@@ -129,12 +172,12 @@
       try{if(!scale.input.value||!confirmed.input.checked)throw Error('Escolha e confirme a escala de origem.');body.querySelector(':scope > .error-box')?.remove();preview=C.importPreview(state,imported.table,{scale:scale.input.value,mode:mode.input.value,eraseBlanks:erase.input.checked,columnMap:imported.columnMap});previewBox.replaceChildren();
         const chips=node('div',undefined,'summary-chips');chips.append(node('span',`${preview.added} novos`),node('span',`${preview.updated} atualizados`),node('span',`${preview.warnings.length} avisos`),node('span',`${preview.errors.length} erros`));previewBox.append(chips);
         if(preview.errors.length)previewBox.append(node('div',preview.errors.join('\n'),'error-box'));if(preview.warnings.length){const details=node('details'),summary=node('summary',`${preview.warnings.length} avisos para revisão`);details.append(summary,node('p',preview.warnings.join('\n'),'warning-box'));previewBox.append(details);}
-        const scroll=node('div',undefined,'preview-table'),table=node('table'),thead=node('thead'),tr=node('tr');['Ação',...C.COLUMNS.map(c=>state.headers[c.id]),'Experimental'].forEach(v=>tr.append(node('th',v)));thead.append(tr);table.append(thead);const tbody=node('tbody');preview.entries.forEach(entry=>{const row=preview.rows.find(r=>r.id===entry.rowId),r=node('tr');r.append(node('td',entry.action));C.COLUMNS.forEach(c=>r.append(node('td',C.format(C.displayValue(row,c.id,state.scale)))));r.append(node('td',row.experimental?'Sim':'Não'));tbody.append(r);});table.append(tbody);scroll.append(table);previewBox.append(node('p','Prévia do resultado na escala de exibição atual: '+state.scale+'. Nada foi gravado.','muted'),scroll);apply.disabled=!!preview.errors.length;
+        const scroll=node('div',undefined,'preview-table'),table=node('table'),thead=node('thead'),tr=node('tr');['Ação',...C.COLUMNS.slice(1).map(c=>state.headers[c.id]),'Experimental'].forEach(v=>tr.append(node('th',v)));thead.append(tr);table.append(thead);const tbody=node('tbody');preview.entries.forEach(entry=>{const row=preview.rows.find(r=>r.id===entry.rowId),r=node('tr');r.append(node('td',entry.action));C.COLUMNS.slice(1).forEach(c=>r.append(node('td',C.format(C.displayValue(row,c.id,state.scale)))));r.append(node('td',row.experimental?'Sim':'Não'));tbody.append(r);});table.append(tbody);scroll.append(table);previewBox.append(node('p','Prévia do resultado na escala de exibição atual: '+state.scale+'. Nada foi gravado.','muted'),scroll);apply.disabled=!!preview.errors.length;
       }catch(e){showError(body,e.message);apply.disabled=true;}
     });actions.append(validate,apply);body.append(actions,previewBox);
   }
   $('restore').onclick=()=>{$('json-file').value='';$('json-file').click();};
   $('json-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>15*1024*1024)throw Error('Backup acima de 15 MB.');const backup=C.validateState(JSON.parse(await file.text())),body=openDialog('Restaurar backup completo');body.append(node('p',`“${backup.title}”: ${backup.rows.length} genótipos. Esta restauração substitui os dados e configurações atuais.`));body.append(button('Restaurar e substituir',()=>{state=backup;state.storageId=storageKey;closeDialog();refresh();notice('Backup restaurado sem conversão adicional das notas.');},'primary'));}catch(error){const body=openDialog('Backup inválido');showError(body,error.message);}};
-  $('licenses').onclick=()=>{const body=openDialog('Sobre e licenças');body.append(node('p','Matriz de performance genética · formato 2'),node('p','Aplicativo estático. Montserrat, leitor SheetJS 0.20.3 e exportador xlsx-js-style 1.2.0 estão incorporados. O aplicativo funciona sem internet. O salvamento automático depende do armazenamento permitido pelo navegador.','muted'));for(const [title,id]of [['Montserrat · SIL Open Font License','montserrat-license'],['Bibliotecas Excel · Apache 2.0','excel-licenses']]){const details=node('details');details.append(node('summary',title),node('pre',$(id).textContent,'license-text'));body.append(details);}};
+  $('licenses').onclick=()=>{const body=openDialog('Sobre e licenças');body.append(node('p','Matriz de performance genética · formato 3'),node('p','Aplicativo estático. Montserrat, leitor SheetJS 0.20.3 e exportador xlsx-js-style 1.2.0 estão incorporados. O aplicativo funciona sem internet. O salvamento automático depende do armazenamento permitido pelo navegador.','muted'));for(const [title,id]of [['Montserrat · SIL Open Font License','montserrat-license'],['Bibliotecas Excel · Apache 2.0','excel-licenses']]){const details=node('details');details.append(node('summary',title),node('pre',$(id).textContent,'license-text'));body.append(details);}};
   render();if(loadError)notice(loadError,true);else notice('Pronto · '+state.rows.length+' genótipos · salvamento automático neste navegador.');
 })();

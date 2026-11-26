@@ -1,13 +1,34 @@
 /* Domain model. No DOM, network or storage dependencies. */
 (function (root) {
   'use strict';
-  const VERSION = 2;
+  const VERSION = 3;
   const COLUMNS = [
     ['originalId','#','text'],['genotype','GENÓTIPO','text'],
     ['rdIndex','RD Index','number'],['rdYield','RD Yield','number'],['ciclo','Ciclo','text'],['acam','Acam.','score'],
     ['gib','Gib.','score'],['brus','Brus.','score'],['oidio','Oídio','score'],['ma','MA','score'],['ff','FF','score'],['bact','Bact.','score'],
     ['phs','PHS','score'],['ph','PH','score'],['cor','Cor','text'],['reologia','Reologia','text'],['panificacao','Panificação','text']
   ].map(([id,label,type],index)=>({id,label,type,index,group:index<2?-1:index<6?0:index<12?1:2}));
+  const oldCount=COLUMNS.length;
+  COLUMNS.find(c=>c.id==='brus').label='Brus.E.';
+  for(const [id,label,type,group] of [
+    ['dee','DEE','number',0],['estat','Estat.','number',0],['deb','Deb.','score',0],
+    ['brusF','Brus.F.','score',1],['vnac','VNAC','score',1],['mos','Mos.','score',1],
+    ['xant','Xant.','score',1],['pseud','Pseud.','score',1],['prot','Prot.','number',2]
+  ]) COLUMNS.push({id,label,type,group,index:COLUMNS.length});
+  COLUMNS.sort((a,b)=>a.group-b.group);
+  const [brusF]=COLUMNS.splice(COLUMNS.findIndex(c=>c.id==='brusF'),1);
+  COLUMNS.splice(COLUMNS.findIndex(c=>c.id==='brus')+1,0,brusF);
+  const DATA_COLUMNS=COLUMNS.filter(c=>c.group>=0);
+  const gradients={rdIndex:1,rdYield:1,dee:-1,estat:-1,prot:1};
+  const visibleColumns=state=>[COLUMNS[1],...state.columnOrder.filter(id=>!state.hiddenColumns.includes(id)).map(id=>DATA_COLUMNS.find(c=>c.id===id))];
+  function columnGroups(columns){
+    const groups=[];
+    for(const c of columns.filter(c=>c.group>=0)){
+      if(groups.at(-1)?.group===c.group)groups.at(-1).columns.push(c);
+      else groups.push({group:c.group,columns:[c]});
+    }
+    return groups;
+  }
   const SCORES = COLUMNS.filter(c=>c.type==='score').map(c=>c.id);
   const DISEASES = ['gib','brus','oidio','ma','ff','bact'];
   const PALETTE = ['#E9A3A3','#EDB7A5','#F1CBA8','#F5DFAE','#F7EDB7','#E1E8B5','#C8DEB5','#AED3B5','#91C7B1'];
@@ -65,10 +86,10 @@
   function freshState(legacy) {
     const state={version:VERSION,internalScale:'comercial',storageId:'matriz-trigo-v2-'+legacy.id,
       title:legacy.title,subtitle:legacy.subtitle,groups:legacy.groups.slice(),
-      headers:Object.fromEntries(COLUMNS.map((c,i)=>[c.id,legacy.headers[i]])),
-      theme:'original',scale:'comercial',filters:{},search:'',onlyExperimental:false,sort:null,deleted:[],rows:[]};
+      headers:Object.fromEntries(COLUMNS.map(c=>[c.id,c.id==="brus"?c.label:legacy.headers[c.index]??c.label])),
+      columnOrder:DATA_COLUMNS.map(c=>c.id),hiddenColumns:[],theme:'original',scale:'comercial',filters:{},search:'',onlyExperimental:false,sort:null,deleted:[],rows:[]};
     state.rows=legacy.rows.map((r,i)=>({id:'legacy-'+i+'-'+r.cells[0],experimental:!!r.experimental,
-      ...Object.fromEntries(COLUMNS.map((c,j)=>[c.id,validateValue(c,r.cells[j],'legado')]))}));
+      ...Object.fromEntries(COLUMNS.map(c=>[c.id,validateValue(c,c.index<oldCount?r.cells[c.index]:null,'legado')]))}));
     return state;
   }
   function checkUnique(rows) {
@@ -80,7 +101,20 @@
     }
   }
   function validateState(input) {
-    if(!input || input.version!==VERSION || input.internalScale!=='comercial') throw Error('Backup incompatível: formato 2 e escala interna comercial obrigatórios.');
+    if(!input || ![2,VERSION].includes(input.version) || input.internalScale!=='comercial') throw Error('Backup incompatível: formato 2 ou 3 e escala interna comercial obrigatórios.');
+    if(input.version===2){
+      input=clone(input);
+      input.version=VERSION;
+      if(input.headers?.brus==='Brus.')input.headers.brus='Brus.E.';
+      for(const c of COLUMNS)if(input.headers&&!Object.hasOwn(input.headers,c.id))input.headers[c.id]=c.label;
+      input.columnOrder=DATA_COLUMNS.map(c=>c.id);
+      input.hiddenColumns=[];
+      input.onlyExperimental=false;
+      if(input.filters)delete input.filters.originalId;
+      if(input.sort?.id==='originalId')input.sort=null;
+    }
+    const ids=DATA_COLUMNS.map(c=>c.id);
+    if(!Array.isArray(input.columnOrder)||input.columnOrder.length!==ids.length||new Set(input.columnOrder).size!==ids.length||input.columnOrder.some(id=>!ids.includes(id))||!Array.isArray(input.hiddenColumns)||input.hiddenColumns.some(id=>!ids.includes(id)))throw Error('Configuração de colunas inválida.');
     if(!Array.isArray(input.rows) || input.rows.length>10000) throw Error('Base inválida ou acima de 10.000 genótipos.');
     if(!['comercial','pesquisa'].includes(input.scale) || !Object.hasOwn(THEMES,input.theme)) throw Error('Escala ou tema inválido.');
     if(typeof input.title!=='string' || typeof input.subtitle!=='string' || !Array.isArray(input.groups) || input.groups.length!==3 || input.groups.some(g=>typeof g!=='string')) throw Error('Títulos inválidos.');
@@ -177,8 +211,8 @@
   function color(state,id,value) {
     if(empty(value)) return '#eef0ed';
     if(SCORES.includes(id)) {const i=Math.floor(value)-1;return blend(PALETTE[i],PALETTE[Math.min(i+1,8)],value-Math.floor(value));}
-    if(id==='rdIndex'||id==='rdYield') {
-      const values=state.rows.map(r=>r[id]).filter(v=>!empty(v)),min=Math.min(...values),max=Math.max(...values),t=min===max?.5:(value-min)/(max-min);
+    if(Object.hasOwn(gradients,id)) {
+      const values=state.rows.map(r=>r[id]).filter(v=>!empty(v)),min=Math.min(...values),max=Math.max(...values),position=min===max?.5:(value-min)/(max-min),t=gradients[id]<0?1-position:position;
       return t<=.5?blend('#e8a29a','#f5e3b2',t*2):blend('#f5e3b2','#66ad78',(t-.5)*2);
     }
     const text=norm(value);
@@ -205,7 +239,7 @@
     if(!['merge','replace'].includes(mode))throw Error('Modo de importação inválido.');
     const errors=[],warnings=[],entries=[],aliases=new Map();
     COLUMNS.forEach(c=>[c.id,c.label,state.headers[c.id]].forEach(a=>{const key=norm(a);if(!aliases.has(key))aliases.set(key,c.id);else if(aliases.get(key)!==c.id)aliases.set(key,null);}));
-    aliases.set('experimental','experimental');aliases.set('id interno','id');aliases.set('__id','id');
+    aliases.set('brus.','brus');aliases.set('experimental','experimental');aliases.set('id interno','id');aliases.set('__id','id');
     const keys=(table[0]||[]).map(h=>Object.hasOwn(columnMap,String(h))?columnMap[String(h)]:aliases.get(norm(h)));
     (table[0]||[]).forEach((h,i)=>{if(!keys[i])warnings.push('Cabeçalho desconhecido ou ambíguo ignorado: '+h);});
     if(!keys.includes('genotype'))errors.push('Cabeçalho GENÓTIPO obrigatório.');
@@ -234,7 +268,7 @@
           updated++;
         } else {
           row={id:record.id||uid(),experimental:record.experimental??false,...Object.fromEntries(COLUMNS.map(c=>[c.id,record[c.id]??null]))};
-          row.originalId=row.originalId||nextOriginalId([...result,...state.rows]);
+          row.originalId=row.originalId||existing?.originalId||nextOriginalId([...result,...state.rows]);
           if(result.some(r=>r.id===row.id))throw Error('ID interno já existe na base.');
           result.push(row);added++;
         }
@@ -247,6 +281,6 @@
     if(result.length>10000)errors.push('Limite de 10.000 genótipos excedido.');
     return {rows:result,entries,errors,warnings,added,updated,mode,scale};
   }
-  const api={VERSION,COLUMNS,SCORES,DISEASES,PALETTE,THEMES,clone,norm,uid,empty,parseNumber,inverse,toCommercial,displayValue,format,validateValue,freshState,checkUnique,validateState,matches,viewRows,switchScale,editCells,nextOriginalId,addRow,deleteRow,undoDelete,moveRow,blend,color,knownCategory,booleanValue,importPreview};
+  const api={VERSION,COLUMNS,DATA_COLUMNS,visibleColumns,columnGroups,SCORES,DISEASES,PALETTE,THEMES,clone,norm,uid,empty,parseNumber,inverse,toCommercial,displayValue,format,validateValue,freshState,checkUnique,validateState,matches,viewRows,switchScale,editCells,nextOriginalId,addRow,deleteRow,undoDelete,moveRow,blend,color,knownCategory,booleanValue,importPreview};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.MatrixCore=api;
 })(globalThis);

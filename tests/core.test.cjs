@@ -8,13 +8,50 @@ vm.runInContext(fs.readFileSync('vendor/xlsx-js-style-1.2.0.js','utf8'),writerCo
 const Writer=writerContext.XLSX;
 const legacy=JSON.parse(fs.readFileSync('reference/legacy-data.json','utf8'));
 const fresh=()=>C.freshState(legacy);
+test('migra backups v2 e preserva notas, identificações e ordem das linhas',()=>{
+ const state=fresh();
+ state.version=2;
+ state.headers.brus='Brus.';
+ delete state.columnOrder;
+ delete state.hiddenColumns;
+ for(const c of C.COLUMNS.filter(c=>c.index>=17)){
+   delete state.headers[c.id];
+   state.rows.forEach(r=>delete r[c.id]);
+ }
+ const restored=C.validateState(state);
+ assert.equal(restored.headers.brus,'Brus.E.');
+ assert.equal(restored.rows[0].brus,state.rows[0].brus);
+ assert.equal(restored.rows[0].dee,null);
+ assert.deepEqual(restored.rows.map(r=>r.id),state.rows.map(r=>r.id));
+});
+test('gradientes fixos, novas notas reversíveis e preferências de coluna',()=>{
+ const state=fresh();
+ const [low,high]=state.rows;
+ for(const id of ['dee','estat','prot']){low[id]=10;high[id]=30;}
+ high.brusF=7.5;
+ assert.equal(C.color(state,'dee',30),'#e8a29a');
+ assert.equal(C.color(state,'estat',30),'#e8a29a');
+ assert.equal(C.color(state,'prot',30),'#66ad78');
+ C.switchScale(state,'pesquisa');
+ assert.equal(C.displayValue(high,'dee',state.scale),30);
+ assert.equal(C.displayValue(high,'estat',state.scale),30);
+ assert.equal(C.displayValue(high,'prot',state.scale),30);
+ assert.equal(C.displayValue(high,'brusF',state.scale),2.5);
+ assert.equal(C.color(state,'dee',30),'#e8a29a');
+ state.columnOrder.unshift(state.columnOrder.pop());
+ state.hiddenColumns=['dee'];
+ const columns=C.visibleColumns(C.validateState(state));
+ assert.deepEqual(columns.slice(0,2).map(c=>c.id),['genotype','prot']);
+ assert(!columns.some(c=>c.id==='dee'||c.id==='originalId'));
+ assert.equal(IO.csv(state).split('\r\n')[0].split(';')[1],'"Prot."');
+});
 test('preserva todos os 32 materiais, identificações, destaques e migra somente as seis doenças',()=>{
  const s=fresh();assert.equal(s.rows.length,32);assert.equal(s.rows.filter(r=>r.experimental).length,2);
- s.rows.forEach((r,i)=>{assert.equal(r.experimental,legacy.rows[i].experimental);C.COLUMNS.forEach((c,j)=>{const v=c.type==='text'?legacy.rows[i].cells[j]:C.parseNumber(legacy.rows[i].cells[j]);assert.equal(r[c.id],C.DISEASES.includes(c.id)?C.inverse(v):v);});});
+ s.rows.forEach((r,i)=>{assert.equal(r.experimental,legacy.rows[i].experimental);C.COLUMNS.filter(c=>c.index<17).forEach(c=>{const j=c.index;const v=c.type==='text'?legacy.rows[i].cells[j]:C.parseNumber(legacy.rows[i].cells[j]);assert.equal(r[c.id],C.DISEASES.includes(c.id)?C.inverse(v):v);});});
  assert.equal(s.rows[0].gib,4);assert.equal(s.rows[0].acam,6);
 });
-test('apenas nove colunas conversíveis; 8 ↔ 2 e 7,5 ↔ 2,5; troca nunca muta os dados',()=>{
- const s=fresh(),before=C.clone(s.rows);assert.equal(C.SCORES.length,9);const r=s.rows[0];r.acam=8;r.gib=7.5;const canonical=C.clone(s.rows);
+test('apenas quinze colunas conversíveis; 8 ↔ 2 e 7,5 ↔ 2,5; troca nunca muta os dados',()=>{
+ const s=fresh(),before=C.clone(s.rows);assert.equal(C.SCORES.length,15);const r=s.rows[0];r.acam=8;r.gib=7.5;const canonical=C.clone(s.rows);
  assert.equal(C.displayValue(r,'acam','pesquisa'),2);assert.equal(C.displayValue(r,'gib','pesquisa'),2.5);
  for(let i=0;i<50;i++){C.switchScale(s,'pesquisa');C.switchScale(s,'comercial');}assert.deepEqual(s.rows,canonical);
  C.COLUMNS.filter(c=>!C.SCORES.includes(c.id)).forEach(c=>assert.equal(C.displayValue(r,c.id,'pesquisa'),before[0][c.id]));
@@ -91,9 +128,9 @@ test('Excel real: exporta/reimporta nas duas escalas sem dupla conversão e pres
  for(const scale of ['comercial','pesquisa']){
  const s=fresh();s.rows[0].gib=7.5;s.rows[1].rdIndex=106.333333333333;s.headers.gib='Giberela editada';
  const book=IO.workbook(s,{scope:'all',scale},Writer),bytes=Writer.write(book,{type:'buffer',bookType:'xlsx'}),read=IO.readWorkbook(bytes,Reader);
- assert.equal(read.scale,scale);assert.equal(read.metadata.versao,2);const p=C.importPreview(s,read.table,{scale:read.scale,mode:'replace',columnMap:read.columnMap});assert.deepEqual(p.errors,[]);assert.deepEqual(p.rows,s.rows);
+ assert.equal(read.scale,scale);assert.equal(read.metadata.versao,3);const p=C.importPreview(s,read.table,{scale:read.scale,mode:'replace',columnMap:read.columnMap});assert.deepEqual(p.errors,[]);assert.deepEqual(p.rows,s.rows);
  const merged=C.importPreview(s,read.table,{scale:read.scale,columnMap:read.columnMap});assert.deepEqual(merged.errors,[]);assert.deepEqual(merged.rows,s.rows);
- assert.equal(book.Sheets.Dados['B24'].s.fill.fgColor.rgb.slice(-6).toLowerCase(),'e1ebf1');
+ assert.equal(book.Sheets.Dados['!cols'][0].hidden,true);
  }});
 test('templates Excel vazios em ambas as escalas e escopos de exportação',()=>{
  const s=fresh();for(const scale of ['comercial','pesquisa']){const book=IO.workbook(s,{template:true,scale},Writer),bytes=Writer.write(book,{type:'buffer',bookType:'xlsx'}),read=IO.readWorkbook(bytes,Reader);assert.equal(read.table.length,1);assert.equal(read.scale,scale);assert.deepEqual(Array.from(book.SheetNames),['Dados','Instruções','Metadados']);}
@@ -104,5 +141,5 @@ test('backup/recarregamento mantêm valores, configuração, filtros e ordem sem
  const s=fresh();C.moveRow(s,s.rows[1].id,-1);s.theme='azul';s.scale='pesquisa';s.filters={gib:{op:'lte',a:3}};s.sort={id:'gib',direction:'asc'};s.title='Teste';const restored=C.validateState(JSON.parse(JSON.stringify(s)));assert.deepEqual(restored,s);assert.equal(restored.rows[1].gib,4);assert.throws(()=>C.validateState({...s,internalScale:'pesquisa'}));assert.throws(()=>C.validateState({...s,version:1}));
 });
 test('HTML compilado contém base completa normalizada, Montserrat, licenças e nenhuma CDN',()=>{
- const html=fs.readFileSync('dist/index.html','utf8'),data=JSON.parse(html.match(/<script type="application\/json" id="initial-data">([\s\S]*?)<\/script>/)[1]);assert.equal(data.rows.length,32);assert.equal(data.rows[0].gib,4);assert.equal(data.version,2);assert(html.includes('data:font/ttf;base64,'));assert(html.includes('SIL OPEN FONT LICENSE'));assert(html.includes('Apache License'));assert(!/<script[^>]+src=/i.test(html));assert(!/<link[^>]+href=["']https?:/i.test(html));
+ const html=fs.readFileSync('dist/index.html','utf8'),data=JSON.parse(html.match(/<script type="application\/json" id="initial-data">([\s\S]*?)<\/script>/)[1]);assert.equal(data.rows.length,32);assert.equal(data.rows[0].gib,4);assert.equal(data.version,3);assert(html.includes('data:font/ttf;base64,'));assert(html.includes('SIL OPEN FONT LICENSE'));assert(html.includes('Apache License'));assert(!/<script[^>]+src=/i.test(html));assert(!/<link[^>]+href=["']https?:/i.test(html));
 });
