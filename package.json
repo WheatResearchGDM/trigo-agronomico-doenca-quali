@@ -1,0 +1,12 @@
+{
+  "name": "trigo-agronomico-doenca-quali",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Matriz de performance genética de trigo, autossuficiente e editável",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/core.test.cjs",
+    "start": "node scripts/serve.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
