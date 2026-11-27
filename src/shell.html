@@ -9,10 +9,20 @@
 /*__STYLE__*/</style>
 </head>
 <body>
-<div class="app-shell">
+<main id="unlock-screen" class="unlock-screen">
+  <form id="unlock-form" class="unlock-card">
+    <h1>Comparativo de performance genética</h1>
+    <label class="form-field">Senha da matriz
+      <input id="matrix-password" type="password" required autocomplete="current-password">
+    </label>
+    <button id="unlock-submit" type="submit" class="primary">Mostrar genótipos</button>
+    <p id="unlock-status" role="status" aria-live="polite"></p>
+  </form>
+</main>
+<div id="matrix-app-shell" class="app-shell" hidden>
   <header class="page-header">
     <div class="eyebrow"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M16 29V5m0 18C7 23 6 16 6 16c8 0 10 7 10 7Zm0-8C8 15 8 8 8 8c7 0 8 7 8 7Zm0 4c9 0 10-7 10-7-8 0-10 7-10 7Zm0-8c7 0 7-7 7-7-6 0-7 7-7 7Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>TRIGO <span class="eyebrow-divider">/</span> MATRIZ GENÉTICA</span><span class="local-badge">Dados neste navegador</span></div>
-    <div class="heading-row"><div class="headings"><h1 id="title" contenteditable="plaintext-only" spellcheck="false" aria-label="Editar título"></h1><p id="subtitle" contenteditable="plaintext-only" spellcheck="false" aria-label="Editar subtítulo"></p></div><button id="settings" class="quiet">Personalizar</button></div>
+    <div class="heading-row"><div class="headings"><h1 id="title" contenteditable="plaintext-only" spellcheck="false" aria-label="Editar título"></h1><p id="subtitle" contenteditable="plaintext-only" spellcheck="false" aria-label="Editar subtítulo"></p></div><div class="button-group"><button id="settings" class="quiet">Personalizar</button><button id="lock-matrix" class="quiet">Bloquear matriz</button></div></div>
   </header>
   <section class="scale-panel" aria-label="Escala das notas">
     <div><span class="field-kicker">LEITURA DAS NOTAS</span><p id="scale-description">Notas de 1 a 9 · quanto maior, melhor</p></div>
@@ -39,6 +49,7 @@ window.SheetReader = XLSX;
 <script id="sheet-writer">(function(exports,module,define,require){/*__WRITER__*/
 window.SheetWriter = XLSX;
 })();</script>
+<script id="matrix-protection">/*__PROTECTION__*/</script>
 <script id="matrix-core">/*__CORE__*/</script>
 <script id="matrix-io">/*__IO__*/</script>
 <script id="matrix-app">/*__APP__*/</script>

@@ -6,7 +6,7 @@ const Reader=require('../vendor/sheetjs-0.20.3.min.js');
 const vm=require('node:vm'),writerContext=vm.createContext({console,Buffer,setTimeout,clearTimeout,Uint8Array,ArrayBuffer,Date});
 vm.runInContext(fs.readFileSync('vendor/xlsx-js-style-1.2.0.js','utf8'),writerContext);
 const Writer=writerContext.XLSX;
-const legacy=JSON.parse(fs.readFileSync('reference/legacy-data.json','utf8'));
+const legacy={id:'fixture',title:'Matriz de teste',subtitle:'Dados sintéticos',groups:['AGRONÔMICO','FITOSSANITÁRIO','QUALIDADE'],headers:C.COLUMNS.filter(c=>c.index<17).map(c=>c.label),rows:Array.from({length:32},(_,i)=>({experimental:i===22||i===24,cells:[String(i+1),'TESTE_'+String(i+1).padStart(2,'0'),110-i,5500-i*25,i%2?'M':'P',i%4+6,6,7,6,5,7,6,5,7,'Clara','Pão','Boa']}))};
 const fresh=()=>C.freshState(legacy);
 test('GID fica no Excel e no backup, preserva zeros e não vira coluna da matriz',()=>{
  const state=fresh();
@@ -27,10 +27,10 @@ test('GID fica no Excel e no backup, preserva zeros e não vira coluna da matriz
 });
 test('busca múltiplos genótipos e reconhece as duas grafias de Pão/Melhor',()=>{
  const state=fresh();
- state.search=' bio2322337, , ORS_FERRARI, inexistente ';
- assert.deepEqual(C.viewRows(state).map(r=>r.genotype),['BIO2322337','ORS_FERRARI']);
- state.filters.genotype={query:'ferrari, veloz'};
- assert.deepEqual(C.viewRows(state).map(r=>r.genotype),['ORS_FERRARI']);
+ state.search=' teste_01, , TESTE_32, inexistente ';
+ assert.deepEqual(C.viewRows(state).map(r=>r.genotype),['TESTE_01','TESTE_32']);
+ state.filters.genotype={query:'teste_32, teste_20'};
+ assert.deepEqual(C.viewRows(state).map(r=>r.genotype),['TESTE_32']);
  for(const id of ['reologia','panificacao']){
    assert(C.knownCategory(id,'Pão/Melhor'));
    assert.equal(C.color(state,id,'Pão/Melhor'),C.color(state,id,'Pão/Melhorador'));
@@ -168,6 +168,6 @@ test('templates Excel vazios em ambas as escalas e escopos de exportação',()=>
 test('backup/recarregamento mantêm valores, configuração, filtros e ordem sem nova migração',()=>{
  const s=fresh();C.moveRow(s,s.rows[1].id,-1);s.theme='azul';s.scale='pesquisa';s.filters={gib:{op:'lte',a:3}};s.sort={id:'gib',direction:'asc'};s.title='Teste';const restored=C.validateState(JSON.parse(JSON.stringify(s)));assert.deepEqual(restored,s);assert.equal(restored.rows[1].gib,4);assert.throws(()=>C.validateState({...s,internalScale:'pesquisa'}));assert.throws(()=>C.validateState({...s,version:1}));
 });
-test('HTML compilado contém base completa normalizada, Montserrat, licenças e nenhuma CDN',()=>{
- const html=fs.readFileSync('dist/index.html','utf8'),data=JSON.parse(html.match(/<script type="application\/json" id="initial-data">([\s\S]*?)<\/script>/)[1]);assert.equal(data.rows.length,32);assert.equal(data.rows[0].gib,4);assert.equal(data.version,3);assert(html.includes('data:font/ttf;base64,'));assert(html.includes('SIL OPEN FONT LICENSE'));assert(html.includes('Apache License'));assert(!/<script[^>]+src=/i.test(html));assert(!/<link[^>]+href=["']https?:/i.test(html));
+test('HTML compilado contém base criptografada, Montserrat, licenças e nenhuma CDN',()=>{
+ const html=fs.readFileSync('dist/index.html','utf8'),data=JSON.parse(html.match(/<script type="application\/json" id="initial-data">([\s\S]*?)<\/script>/)[1]);assert.equal(data.format,'wheat-fixed-list-v1');assert.equal(data.rows,undefined);assert(data.ciphertext.length>100);assert(html.includes('data:font/ttf;base64,'));assert(html.includes('SIL OPEN FONT LICENSE'));assert(html.includes('Apache License'));assert(!/<script[^>]+src=/i.test(html));assert(!/<link[^>]+href=["']https?:/i.test(html));
 });

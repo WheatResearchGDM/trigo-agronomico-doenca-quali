@@ -1,8 +1,11 @@
 # Matriz de performance genética de trigo
 
-Abra `index.html` em um navegador moderno. O arquivo contém fonte Montserrat, dados e bibliotecas Excel; funciona sem conexão. O HTML original foi preservado em `reference/matriz-performance-genetica-original.html`, com o mesmo SHA-256 do arquivo recebido.
+Abra o app publicado ou use o servidor local. A matriz é desbloqueada com a senha. O HTML contém os dados criptografados, a fonte Montserrat e as bibliotecas Excel.
 
 ## Uso
+
+- Use **Mostrar genótipos** para desbloquear a matriz. O salvamento local e o HTML exportado ficam criptografados. As exportações Excel, CSV, PNG e JSON podem ser lidas diretamente.
+- A senha deve ser armazenada fora do repositório. Versões antigas do repositório contêm a base original.
 
 - Clique nas células para editar. Enter confirma, Esc cancela, Tab/Shift+Tab navegam. Aceita colagem retangular do Excel e números como `106,3` e `5.377,2`.
 - Use Comercial/Pesquisa para alternar somente as 15 colunas de notas. As cores e os materiais filtrados são preservados.

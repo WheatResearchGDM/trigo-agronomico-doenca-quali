@@ -85,17 +85,14 @@
     const blob=content instanceof Blob?content:new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return blob;
   }
-  function htmlSnapshot(state,doc=document){
-    const snapshot=C.clone(state);snapshot.storageId='matriz-trigo-v2-'+C.uid();
-    const html=doc.documentElement.cloneNode(true);
-    // Only authored app elements belong in a portable snapshot (browser extensions may inject UI).
-    const ownIds=new Set(['dialog','excel-file','json-file','initial-data','sheet-reader','sheet-writer','matrix-core','matrix-io','matrix-app','montserrat-license','excel-licenses']);
+  async function htmlSnapshot(state,password,source){
+    const snapshot=C.clone(state);
+    snapshot.storageId='matriz-trigo-v2-'+C.uid();
+    const html=source.cloneNode(true);
+    const ownIds=new Set(['unlock-screen','matrix-app-shell','dialog','excel-file','json-file','initial-data','sheet-reader','sheet-writer','matrix-protection','matrix-core','matrix-io','matrix-app','montserrat-license','excel-licenses']);
     Array.from(html.children).forEach(e=>{if(!['HEAD','BODY'].includes(e.tagName))e.remove();});
-    Array.from(html.querySelector('body').children).forEach(e=>{if(!e.classList.contains('app-shell')&&!ownIds.has(e.id))e.remove();});
-    html.querySelector('#initial-data').textContent=JSON.stringify(snapshot).replace(/</g,'\\u003c');
-    for(const id of ['head','body','cols','dialog-body','active-filters'])html.querySelector('#'+id)?.replaceChildren();
-    html.querySelector('#dialog').removeAttribute('open');html.querySelector('#status').textContent='';
-    html.querySelectorAll('input[type=file]').forEach(e=>e.value='');
+    Array.from(html.querySelector('body').children).forEach(e=>{if(!ownIds.has(e.id))e.remove();});
+    html.querySelector('#initial-data').textContent=JSON.stringify(await root.WheatFixedList.seal(snapshot,password));
     return '<!doctype html>\n'+html.outerHTML;
   }
   async function pngCanvases(state,{scope='view',scale=state.scale,layout='auto'}={}){

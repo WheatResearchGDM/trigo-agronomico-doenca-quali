@@ -1,13 +1,30 @@
 (function(){
   'use strict';
   const C=window.MatrixCore,IO=window.MatrixIO,$=id=>document.getElementById(id);
-  const initial=C.validateState(JSON.parse($('initial-data').textContent)),storageKey=initial.storageId;
-  let state=C.clone(initial),activeEdit=null,dialogUrls=[],loadError='';
-  try{const cached=localStorage.getItem(storageKey);if(cached)state=C.validateState(JSON.parse(cached));}catch(e){loadError='Não foi possível recuperar o salvamento local: '+e.message;}
+  const protection=window.WheatFixedList;
+  const source=JSON.parse($('initial-data').textContent);
+  const exportSource=document.documentElement.cloneNode(true);
+  let state,storageKey,sessionPassword,activeEdit=null,dialogUrls=[];
+  let saveQueue=Promise.resolve();
   function node(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;}
   function button(text,action,cls){const b=node('button',text,cls);b.type='button';b.onclick=action;return b;}
   function notice(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);}
-  function save(){try{localStorage.setItem(storageKey,JSON.stringify(state));notice('Salvo neste navegador · '+new Date().toLocaleTimeString('pt-BR'));}catch(e){notice('Salvamento local indisponível. Exporte um backup JSON ou o HTML atualizado.',true);}}
+  function save(legacyKey) {
+    const snapshot=C.clone(state);
+    saveQueue=saveQueue.then(async()=>{
+      try{
+        const sealed=await protection.seal(snapshot,sessionPassword);
+        localStorage.setItem(storageKey,JSON.stringify(sealed));
+        if(legacyKey)localStorage.removeItem(legacyKey);
+        notice('Salvo neste navegador · '+new Date().toLocaleTimeString('pt-BR'));
+        return true;
+      }catch{
+        notice('Salvamento local indisponível. Exporte o HTML protegido para guardar as alterações.',true);
+        return false;
+      }
+    });
+    return saveQueue;
+  }
   function refresh(){render();save();}
   function setTheme(){const t=C.THEMES[state.theme],style=document.documentElement.style;for(const [k,v]of Object.entries({accent:t.accent,soft:t.soft,border:t.border,agro:t.groups[0],fito:t.groups[1],qual:t.groups[2]}))style.setProperty('--'+k,v);style.background=t.background;}
   function filterDescription(id,f){const bits=[state.headers[id]];if(f.presence==='empty')bits.push('sem informação');if(f.presence==='present')bits.push('com informação');if(f.query)bits.push('contém “'+f.query+'”');if(f.values?.length)bits.push(f.values.join(' ou '));if(f.op&&!C.empty(f.a))bits.push(({'eq':'=','gt':'>','gte':'≥','lt':'<','lte':'≤','between':'entre'})[f.op]+' '+C.format(f.a)+(f.op==='between'?' e '+C.format(f.b):''));return bits.join(' · ');}
@@ -163,7 +180,7 @@
     const body=openDialog('Exportar matriz'),options=exportOptions(body),layout=selectField('Formato do PNG',[['auto','Altura automática · matriz completa'],['panorama','Panorâmico 16:9 · dividir em partes se necessário']],'auto');body.append(layout.label);
     const grid=node('div',undefined,'export-buttons');
     grid.append(button('Exportar Excel',()=>{try{saveExcel({scope:options.scope(),scale:options.scale()});}catch(e){showError(body,e.message);}}),button('Exportar CSV',()=>{IO.download(IO.csv(state,{scope:options.scope(),scale:options.scale()}),'text/csv;charset=utf-8',IO.baseName('matriz',options.scale())+'.csv');notice('CSV UTF-8 exportado com separador ponto e vírgula.');}));
-    const png=button('Exportar PNG',async()=>{png.disabled=true;notice('Gerando PNG com a fonte Montserrat…');try{const canvases=await IO.pngCanvases(state,{scope:options.scope(),scale:options.scale(),layout:layout.input.value}),result=node('div');result.append(node('p',canvases.length===1?'Imagem pronta para baixar:':`${canvases.length} imagens prontas. Baixe cada parte abaixo:`));for(let i=0;i<canvases.length;i++){const canvas=canvases[i],blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Não foi possível gerar a imagem.')),'image/png')),url=URL.createObjectURL(blob);dialogUrls.push(url);const a=node('a',`Baixar PNG${canvases.length>1?' · parte '+(i+1):''} (${canvas.width} × ${canvas.height})`);a.href=url;a.download=IO.baseName('matriz',options.scale())+(canvases.length>1?'-parte-'+(i+1):'')+'.png';a.style.display='block';result.append(a);if(canvases.length===1)a.click();}body.querySelector('.png-results')?.remove();result.className='png-results info-box';body.append(result);notice('PNG gerado com títulos, legenda e todas as linhas do escopo escolhido.');}catch(e){showError(body,e.message);notice(e.message,true);}finally{png.disabled=false;}});grid.append(png,button('Baixar HTML atualizado',()=>{IO.download(IO.htmlSnapshot(state),'text/html;charset=utf-8',IO.baseName('aplicativo',state.scale)+'.html');notice('HTML autossuficiente exportado com a base completa e configurações.');}),button('Backup JSON completo',()=>{IO.download(JSON.stringify(state,null,2),'application/json',IO.baseName('backup',state.scale)+'.json');notice('Backup completo exportado.');}));body.append(grid,node('p','HTML e JSON sempre incluem a base completa e todas as configurações, mesmo com filtros ativos. Os dados são salvos apenas neste navegador; exporte um backup para guardá-los em outro lugar.','muted'));
+    const png=button('Exportar PNG',async()=>{png.disabled=true;notice('Gerando PNG com a fonte Montserrat…');try{const canvases=await IO.pngCanvases(state,{scope:options.scope(),scale:options.scale(),layout:layout.input.value}),result=node('div');result.append(node('p',canvases.length===1?'Imagem pronta para baixar:':`${canvases.length} imagens prontas. Baixe cada parte abaixo:`));for(let i=0;i<canvases.length;i++){const canvas=canvases[i],blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Não foi possível gerar a imagem.')),'image/png')),url=URL.createObjectURL(blob);dialogUrls.push(url);const a=node('a',`Baixar PNG${canvases.length>1?' · parte '+(i+1):''} (${canvas.width} × ${canvas.height})`);a.href=url;a.download=IO.baseName('matriz',options.scale())+(canvases.length>1?'-parte-'+(i+1):'')+'.png';a.style.display='block';result.append(a);if(canvases.length===1)a.click();}body.querySelector('.png-results')?.remove();result.className='png-results info-box';body.append(result);notice('PNG gerado com títulos, legenda e todas as linhas do escopo escolhido.');}catch(e){showError(body,e.message);notice(e.message,true);}finally{png.disabled=false;}});grid.append(png,button('Baixar HTML protegido',async()=>{try{IO.download(await IO.htmlSnapshot(state,sessionPassword,exportSource),'text/html;charset=utf-8',IO.baseName('aplicativo',state.scale)+'.html');notice('HTML protegido exportado com a base completa.');}catch(e){showError(body,e.message);}}),button('Backup JSON completo',()=>{IO.download(JSON.stringify(state,null,2),'application/json',IO.baseName('backup',state.scale)+'.json');notice('Backup completo exportado.');}));body.append(grid,node('p','O HTML protegido inclui a base completa e pede a mesma senha. Os arquivos Excel, CSV, PNG e JSON podem ser lidos diretamente depois de baixados.','muted'));
   };
   $('import-excel').onclick=()=>{$('excel-file').value='';$('excel-file').click();};
   $('excel-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>12*1024*1024)throw Error('Use um arquivo .xlsx de até 12 MB.');const imported=IO.readWorkbook(await file.arrayBuffer());showImport(imported,file.name);}catch(error){const body=openDialog('Não foi possível ler o Excel');showError(body,error.message);}};
@@ -183,7 +200,48 @@
     });actions.append(validate,apply);body.append(actions,previewBox);
   }
   $('restore').onclick=()=>{$('json-file').value='';$('json-file').click();};
-  $('json-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>15*1024*1024)throw Error('Backup acima de 15 MB.');const backup=C.validateState(JSON.parse(await file.text())),body=openDialog('Restaurar backup completo');body.append(node('p',`“${backup.title}”: ${backup.rows.length} genótipos. Esta restauração substitui os dados e configurações atuais.`));body.append(button('Restaurar e substituir',()=>{state=backup;state.storageId=storageKey;closeDialog();refresh();notice('Backup restaurado sem conversão adicional das notas.');},'primary'));}catch(error){const body=openDialog('Backup inválido');showError(body,error.message);}};
+  $('json-file').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>15*1024*1024)throw Error('Backup acima de 15 MB.');const backup=C.validateState(JSON.parse(await file.text())),body=openDialog('Restaurar backup completo');body.append(node('p',`“${backup.title}”: ${backup.rows.length} genótipos. Esta restauração substitui os dados e configurações atuais.`));body.append(button('Restaurar e substituir',()=>{backup.storageId=state.storageId;state=backup;closeDialog();refresh();notice('Backup restaurado sem conversão adicional das notas.');},'primary'));}catch(error){const body=openDialog('Backup inválido');showError(body,error.message);}};
   $('licenses').onclick=()=>{const body=openDialog('Sobre e licenças');body.append(node('p','Matriz de performance genética · formato 3'),node('p','Aplicativo estático. Montserrat, leitor SheetJS 0.20.3 e exportador xlsx-js-style 1.2.0 estão incorporados. O aplicativo funciona sem internet. O salvamento automático depende do armazenamento permitido pelo navegador.','muted'));for(const [title,id]of [['Montserrat · SIL Open Font License','montserrat-license'],['Bibliotecas Excel · Apache 2.0','excel-licenses']]){const details=node('details');details.append(node('summary',title),node('pre',$(id).textContent,'license-text'));body.append(details);}};
-  render();if(loadError)notice(loadError,true);else notice('Pronto · '+state.rows.length+' genótipos · salvamento automático neste navegador.');
+  $('unlock-form').onsubmit=async event=>{
+    event.preventDefault();
+    const input=$('matrix-password'),submit=$('unlock-submit'),status=$('unlock-status');
+    if(submit.disabled)return;
+    submit.disabled=true;
+    status.textContent='';
+    const password=input.value;
+    try{
+      const initial=C.validateState(await protection.open(source,password));
+      sessionPassword=password;
+      state=initial;
+      storageKey=initial.storageId+':sealed-v1';
+      let legacyKey,localWarning;
+      try{
+        const cached=localStorage.getItem(storageKey);
+        if(cached)state=C.validateState(await protection.open(JSON.parse(cached),password));
+        else{
+          const previous=localStorage.getItem(initial.storageId);
+          if(previous){
+            state=C.validateState(JSON.parse(previous));
+            legacyKey=initial.storageId;
+          }
+        }
+      }catch{localWarning='Não foi possível recuperar o salvamento deste navegador.';}
+      $('unlock-screen').hidden=true;
+      $('matrix-app-shell').hidden=false;
+      render();
+      input.value='';
+      $('lock-matrix').focus();
+      if(localWarning)notice(localWarning,true);
+      else if(legacyKey)save(legacyKey);
+      else notice('Matriz desbloqueada · '+state.rows.length+' genótipos.');
+    }catch(error){
+      status.textContent=error.message;
+      input.select();
+      input.focus();
+    }finally{submit.disabled=false;}
+  };
+  $('lock-matrix').onclick=async()=>{
+    if(!commitEdit())return;
+    if(await save())location.reload();
+  };
 })();

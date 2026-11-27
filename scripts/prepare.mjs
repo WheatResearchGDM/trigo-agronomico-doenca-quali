@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
-const original = await fs.readFile('reference/matriz-performance-genetica-original.html', 'utf8');
-const initial = original.match(/<script id="initial-data" type="application\/json">([\s\S]*?)<\/script>/)[1];
-await fs.writeFile('reference/legacy-data.json', JSON.stringify(JSON.parse(initial), null, 2));
+if(!process.argv[2])throw Error('Informe o caminho do HTML de referência.');
+const original = await fs.readFile(process.argv[2], 'utf8');
 await fs.writeFile('src/font.css', original.match(/@font-face\{[^}]+\}/)[0]);
 await fs.writeFile('vendor/Montserrat-OFL.txt', original.match(/<script type="text\/plain" id="montserrat-license">([\s\S]*?)<\/script>/)[1]);
 const files = [

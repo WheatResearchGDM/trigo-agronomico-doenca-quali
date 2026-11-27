@@ -19,3 +19,9 @@
 #matrix.compact td{padding-inline:3px}
 #matrix.compact td[data-col=genotype]{padding-left:7px}
 #matrix.compact .actions button{padding-inline:3px}
+
+.unlock-screen{display:grid;min-height:100vh;place-items:center;padding:24px}
+.unlock-card{width:min(100%,420px);padding:32px;background:white;border:1px solid var(--border);border-radius:12px}
+.unlock-card h1{font-size:1.35rem;margin-bottom:24px}
+#unlock-status:empty{display:none}
+#unlock-status{font-size:.86rem;color:#aa3535;margin-bottom:0}
