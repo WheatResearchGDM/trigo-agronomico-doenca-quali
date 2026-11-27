@@ -214,22 +214,42 @@
       sessionPassword=password;
       state=initial;
       storageKey=initial.storageId+':sealed-v1';
-      let legacyKey,localWarning;
+      let legacyKey,localWarning,cached,previous;
       try{
-        const cached=localStorage.getItem(storageKey);
-        if(cached)state=C.validateState(await protection.open(JSON.parse(cached),password));
-        else{
-          const previous=localStorage.getItem(initial.storageId);
-          if(previous){
-            state=C.validateState(JSON.parse(previous));
-            legacyKey=initial.storageId;
+        cached=localStorage.getItem(storageKey);
+        if(!cached)previous=localStorage.getItem(initial.storageId);
+      }catch{localWarning='Não foi possível recuperar o salvamento deste navegador.';}
+      if(cached){
+        const payload=JSON.parse(cached);
+        try{
+          state=C.validateState(await protection.open(payload,password));
+        }catch{
+          const field=$('previous-password-field'),oldInput=$('previous-password');
+          field.hidden=false;
+          try{
+            state=C.validateState(await protection.open(payload,oldInput.value));
+          }catch{
+            status.textContent='Digite a senha anterior para preservar as edições salvas neste navegador.';
+            oldInput.focus();
+            return;
+          }
+          try{
+            const migrated=await protection.seal(state,password);
+            localStorage.setItem(storageKey,JSON.stringify(migrated));
+          }catch{
+            status.textContent='Não foi possível salvar as edições com a nova senha. O salvamento anterior foi preservado.';
+            return;
           }
         }
-      }catch{localWarning='Não foi possível recuperar o salvamento deste navegador.';}
+      }else if(previous){
+        state=C.validateState(JSON.parse(previous));
+        legacyKey=initial.storageId;
+      }
       $('unlock-screen').hidden=true;
       $('matrix-app-shell').hidden=false;
       render();
       input.value='';
+      $('previous-password').value='';
       $('lock-matrix').focus();
       if(localWarning)notice(localWarning,true);
       else if(legacyKey)save(legacyKey);
